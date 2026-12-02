@@ -2,7 +2,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { DEPARTMENT_PIPELINE, ROLE_TO_DEPARTMENT_NAME } from "../src/lib/rbac";
 import { passwordSchema } from "../src/lib/password-policy";
-import { DEMO_PRODUCTS, demoProspectSheet } from "../src/lib/demo-data";
+import { DEMO_PRODUCTS, DEMO_STANDARD_POINTS, demoProspectSheet } from "../src/lib/demo-data";
 import { parseLeadTable } from "../src/lib/lead-import";
 import { leadFromImportRow } from "../src/lib/lead-import-save";
 
@@ -83,6 +83,8 @@ async function seedDemo(departmentByName: Awaited<ReturnType<typeof seedDepartme
   for (const product of DEMO_PRODUCTS) {
     await prisma.product.upsert({ where: { modelCode: product.modelCode }, update: {}, create: product });
   }
+  // Made-up standard quotation points, so that a new quotation in the demo starts with a list (only when none are set).
+  await prisma.companyProfile.updateMany({ where: { id: "singleton", standardPoints: null }, data: { standardPoints: DEMO_STANDARD_POINTS.join("\n") } });
 
   const sales = await prisma.user.findUniqueOrThrow({ where: { email: "sales@adreco.in" } });
   let prospects = 0;

@@ -39,6 +39,11 @@ export const addOptionSchema = z.object({
 
 export const optionIdSchema = z.object({ id: z.string().min(1) });
 
+/** The company's standard quotation points, one to a line; the count and length of the points are checked in the action. */
+export const standardPointsSchema = z.object({
+  standardPoints: z.string().max(20000, "That is too long").default(""),
+});
+
 export const slaSchema = z.object({
   CRITICAL: z.coerce.number().int().min(1, "Hours must be at least 1").max(2160),
   HIGH: z.coerce.number().int().min(1, "Hours must be at least 1").max(2160),

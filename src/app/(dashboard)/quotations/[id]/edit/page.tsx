@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { canAccessQuotations } from "@/lib/rbac";
 import { canEditQuotation, canSeeQuotation } from "@/lib/scope";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
+import { getCompanyProfile } from "@/lib/settings";
+import { splitPoints } from "@/lib/quotation-points";
 import { QUOTE_STATUS_LABELS } from "@/lib/validation/quotation";
 import { PageHeader, Card } from "@/components/ui";
 import { QuotationForm, type ExistingQuotation } from "@/components/quotations/quotation-form";
@@ -43,12 +45,15 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
     terms: quote.terms ?? "",
     rows: quote.items.map((i) => ({
       description: i.description,
+      specification: i.specification ?? "",
       quantity: String(i.quantity),
       unitPrice: String(Number(i.unitPrice)),
     })),
   };
 
   const products = await loadCatalogProducts(role);
+  // The standard points are offered here too, to put back into a quotation that has been changed.
+  const standardPoints = splitPoints((await getCompanyProfile())?.standardPoints);
 
   return (
     <div className="space-y-6">
@@ -77,6 +82,7 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
         <QuotationForm
           leads={[{ id: quote.lead.id, customerName: quote.lead.customerName }]}
           products={products}
+          standardPoints={standardPoints}
           lockedLeadId={quote.lead.id}
           existing={existing}
         />

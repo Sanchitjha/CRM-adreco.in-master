@@ -342,6 +342,9 @@ model QuotationItem {
   quotationId String
   quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
   description String
+  /// The technical details printed under the description, one "Label: value" per line. Filled in from the product when
+  /// a machine is picked from the catalog, and editable on the quotation.
+  specification String?
   quantity    Int       @default(1)
   unitPrice   Decimal   @db.Decimal(12, 2)
   lineTotal   Decimal   @db.Decimal(12, 2)
@@ -1040,6 +1043,9 @@ model CompanyProfile {
   website     String?
   logoUrl     String?
   bankDetails String?
+  /// The points every new quotation starts with (its terms and conditions), one to a line. Each quotation can remove
+  /// or change any of them.
+  standardPoints String?
   updatedAt   DateTime @updatedAt
 }
 

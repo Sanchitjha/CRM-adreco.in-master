@@ -9,6 +9,7 @@ import { logActivity } from "@/lib/activity-log";
 import { canAccessQuotations } from "@/lib/rbac";
 import { canEditQuotation } from "@/lib/scope";
 import { stripEchoedFigures } from "@/lib/quotation-lines";
+import { joinPoints, pointsProblem, splitPoints } from "@/lib/quotation-points";
 import { nextNumber } from "@/lib/sequence";
 import type { ActionState } from "@/lib/action-state";
 import {
@@ -39,6 +40,11 @@ function readItems(itemsJson: string): { items: z.infer<typeof quoteItemsSchema>
   return {
     items: parsed.data.map((i) => ({ ...i, description: stripEchoedFigures(i.description, i.quantity, i.unitPrice) })),
   };
+}
+
+/** The points of the quotation as they are saved, one to a line (see lib/quotation-points); nothing at all is saved as null. */
+function termsOrNull(terms: string | undefined): string | null {
+  return joinPoints(splitPoints(terms)) || null;
 }
 
 /** ADMIN & DESIGN can quote any lead; SALES only leads assigned to them. */
@@ -83,6 +89,9 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const data = parsed.data;
 
+  const pointsError = pointsProblem(splitPoints(data.terms));
+  if (pointsError) return { error: pointsError };
+
   const read = readItems(data.itemsJson);
   if ("error" in read) return { error: read.error };
   const items = read.items;
@@ -125,10 +134,11 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
       grandTotal: totals.grandTotal,
       validUntil: data.validUntil ? new Date(data.validUntil) : null,
       notes: data.notes || null,
-      terms: data.terms || null,
+      terms: termsOrNull(data.terms),
       items: {
         create: items.map((i) => ({
           description: i.description,
+          specification: i.specification || null,
           quantity: i.quantity,
           unitPrice: i.unitPrice,
           lineTotal: Math.round(i.quantity * i.unitPrice * 100) / 100,
@@ -165,6 +175,9 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
   const parsed = updateQuotationSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const data = parsed.data;
+
+  const pointsError = pointsProblem(splitPoints(data.terms));
+  if (pointsError) return { error: pointsError };
 
   const read = readItems(data.itemsJson);
   if ("error" in read) return { error: read.error };
@@ -204,10 +217,11 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
         grandTotal: totals.grandTotal,
         validUntil: data.validUntil ? new Date(data.validUntil) : null,
         notes: data.notes || null,
-        terms: data.terms || null,
+        terms: termsOrNull(data.terms),
         items: {
           create: items.map((i) => ({
             description: i.description,
+            specification: i.specification || null,
             quantity: i.quantity,
             unitPrice: i.unitPrice,
             lineTotal: Math.round(i.quantity * i.unitPrice * 100) / 100,

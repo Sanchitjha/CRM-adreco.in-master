@@ -7,7 +7,10 @@ import { createQuotation, updateQuotation } from "@/app/(dashboard)/quotations/a
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import { addCatalogLine, applyPastedRows, parsePastedRows, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
+import { splitPoints } from "@/lib/quotation-points";
+import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
+import { PointsEditor } from "@/components/quotations/points-editor";
 
 type LeadOption = { id: string; customerName: string };
 type Row = QuoteRow;
@@ -26,8 +29,14 @@ export type ExistingQuotation = {
   rows: QuoteRow[];
 };
 
-const catalogLabel = (p: CatalogProduct) =>
-  `${p.name} (${p.modelCode}) — ${p.customerPrice === null ? "no price set" : formatINR(p.customerPrice)}`;
+/** "EVI Heat Pump (EVI-30) — ₹6,85,000", with the capacity after the name when the name does not already say it. */
+const catalogLabel = (p: CatalogProduct) => {
+  const kw = capacityHint(p.name, p.heatingCapacityKw);
+  return `${p.name}${kw ? ` · ${kw}` : ""} (${p.modelCode}) — ${p.customerPrice === null ? "no price set" : formatINR(p.customerPrice)}`;
+};
+
+/** A specification box is as tall as its lines, up to ten. */
+const specRows = (text: string | undefined) => Math.min(10, Math.max(1, (text ?? "").split("\n").length));
 
 const num = (v: string) => {
   const n = Number(v);
@@ -37,6 +46,7 @@ const num = (v: string) => {
 export function QuotationForm({
   leads,
   products = [],
+  standardPoints = [],
   lockedLeadId,
   lockedSurveyId,
   existing,
@@ -44,6 +54,8 @@ export function QuotationForm({
   leads: LeadOption[];
   /** Active catalog products to pick line items from; empty hides the picker. */
   products?: CatalogProduct[];
+  /** The company's standard points: a new quotation starts with them, and any quotation can put them back. */
+  standardPoints?: string[];
   lockedLeadId?: string;
   lockedSurveyId?: string;
   /** Given when a saved quotation is being changed; the form then saves over it instead of making a new one. */
@@ -55,11 +67,14 @@ export function QuotationForm({
   const [gstPct, setGstPct] = useState(existing?.gstPct ?? "18");
   const [installation, setInstallation] = useState(existing?.installationCharge ?? "");
   const [transport, setTransport] = useState(existing?.transportCharge ?? "");
+  // A new quotation starts with the company's standard points; a saved one with its own.
+  const [points, setPoints] = useState<string[]>(() => (existing ? splitPoints(existing.terms) : [...standardPoints]));
 
   const lockedLead = lockedLeadId ? leads.find((l) => l.id === lockedLeadId) : undefined;
 
   const parsedItems = rows.map((r) => ({
     description: r.description,
+    specification: (r.specification ?? "").trim(),
     quantity: num(r.quantity),
     unitPrice: num(r.unitPrice),
   }));
@@ -74,6 +89,7 @@ export function QuotationForm({
   const itemsJson = JSON.stringify(
     parsedItems.filter((i) => i.description.trim().length > 0).map((i) => ({
       description: i.description.trim(),
+      ...(i.specification ? { specification: i.specification } : {}),
       quantity: Math.max(1, Math.round(i.quantity)),
       unitPrice: i.unitPrice,
     })),
@@ -206,15 +222,26 @@ export function QuotationForm({
                   key={i}
                   className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_84px_120px_120px_36px] sm:items-center"
                 >
-                  <textarea
-                    aria-label="Description"
-                    rows={2}
-                    className="textarea col-span-2 py-1.5 sm:col-span-1"
-                    placeholder="e.g. EVI Heat Pump 30 kW (supply + install)"
-                    value={r.description}
-                    onChange={(e) => updateRow(i, { description: e.target.value })}
-                    onPaste={(e) => pasteIntoDescription(i, e)}
-                  />
+                  <div className="col-span-2 space-y-1.5 sm:col-span-1">
+                    <textarea
+                      aria-label="Description"
+                      rows={2}
+                      className="textarea py-1.5"
+                      placeholder="e.g. EVI Heat Pump 30 kW (supply + install)"
+                      value={r.description}
+                      onChange={(e) => updateRow(i, { description: e.target.value })}
+                      onPaste={(e) => pasteIntoDescription(i, e)}
+                    />
+                    {/* Filled in from the product when a machine is picked from the catalog; free to change or clear. */}
+                    <textarea
+                      aria-label="Specification"
+                      rows={specRows(r.specification)}
+                      className="textarea py-1.5 text-xs text-slate-600"
+                      placeholder="Specification (optional): one detail to a line, e.g. Heating capacity: 30 kW"
+                      value={r.specification ?? ""}
+                      onChange={(e) => updateRow(i, { specification: e.target.value })}
+                    />
+                  </div>
                   <div className="sm:contents">
                     <span className="mb-1 block text-xs font-medium text-slate-500 sm:hidden">Qty</span>
                     <input
@@ -259,6 +286,12 @@ export function QuotationForm({
             })}
           </div>
         </div>
+        {products.length > 0 && (
+          <p className="mt-2 text-xs text-slate-500">
+            A machine picked from the product catalog brings its specification, worked out from its kW and the details kept on
+            the product. Change or clear it for this quotation if you need to; it prints under the description.
+          </p>
+        )}
       </section>
 
       {/* Charges + totals */}
@@ -343,35 +376,21 @@ export function QuotationForm({
         </div>
       </section>
 
-      {/* Notes + terms */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="notes" className="label">
-            Notes
-          </label>
-          <textarea
-            id="notes"
-            name="notes"
-            rows={3}
-            className="textarea"
-            placeholder="Scope of supply, recommended system…"
-            defaultValue={existing?.notes ?? ""}
-          />
-        </div>
-        <div>
-          <label htmlFor="terms" className="label">
-            Terms
-          </label>
-          <textarea
-            id="terms"
-            name="terms"
-            rows={3}
-            className="textarea"
-            placeholder="Payment terms, warranty, validity…"
-            defaultValue={existing?.terms ?? ""}
-          />
-        </div>
+      {/* Notes, then the points (terms and conditions) */}
+      <div>
+        <label htmlFor="notes" className="label">
+          Notes
+        </label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows={3}
+          className="textarea"
+          placeholder="Scope of supply, recommended system…"
+          defaultValue={existing?.notes ?? ""}
+        />
       </div>
+      <PointsEditor points={points} onChange={setPoints} standard={standardPoints} isNew={!existing} />
       <p className="text-xs text-slate-500">
         Extra sheets, such as your terms and conditions sheet or the technical specification sheet of the heat pump, are
         added on the quotation page after you save. They print after the quotation.

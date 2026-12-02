@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_PRODUCTS, DEMO_PROSPECT_COUNT, demoProspectSheet } from "@/lib/demo-data";
+import { DEMO_PRODUCTS, DEMO_PROSPECT_COUNT, DEMO_STANDARD_POINTS, demoProspectSheet } from "@/lib/demo-data";
+import { buildSpecification } from "@/lib/product-spec";
 import { parseLeadTable } from "@/lib/lead-import";
 import { phoneKey } from "@/lib/lead-dedupe";
 import { PRODUCT_CATEGORIES } from "@/lib/validation/lead";
@@ -66,6 +67,14 @@ describe("demoProspectSheet", () => {
     const earliest = (rows: typeof parsed.rows) => rows.flatMap((r) => (r.followUp?.nextDate ? [r.followUp.nextDate] : [])).sort()[0];
     const tenDaysOn = new Date(Date.parse(earliest(parsed.rows)) + 10 * DAY_MS).toISOString().slice(0, 10);
     expect(earliest(later.rows)).toBe(tenDaysOn);
+  });
+
+  it("has demo standard quotation points and a specification for every machine, without competitor names", () => {
+    expect(DEMO_STANDARD_POINTS.length).toBeGreaterThanOrEqual(4);
+    expect(DEMO_STANDARD_POINTS.every((p) => p.trim() !== "" && p.length <= 500)).toBe(true);
+    for (const product of DEMO_PRODUCTS) expect(buildSpecification(product).split("\n").length, product.name).toBeGreaterThanOrEqual(6);
+    const text = JSON.stringify([DEMO_STANDARD_POINTS, DEMO_PRODUCTS]);
+    expect(text).not.toMatch(/jaguar|zoho|odoo|salesforce|hubspot|pipedrive|freshsales/i);
   });
 
   it("uses unique numbers that cannot be a real mobile phone", () => {
