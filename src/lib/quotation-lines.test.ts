@@ -95,6 +95,30 @@ describe("addCatalogLine", () => {
     addCatalogLine(original, evi);
     expect(original).toEqual([blank]);
   });
+
+  it("puts the product's specification under the description of the new line", () => {
+    const withSpec: CatalogProduct = { ...evi, specification: "Heating capacity: 30 kW\nCOP: 4.3" };
+    expect(addCatalogLine([blank], withSpec)[0].specification).toBe("Heating capacity: 30 kW\nCOP: 4.3");
+  });
+
+  it("leaves the specification off for a product that has none", () => {
+    expect(addCatalogLine([blank], evi)[0]).not.toHaveProperty("specification");
+    expect(addCatalogLine([blank], { ...evi, specification: "" })[0]).not.toHaveProperty("specification");
+  });
+
+  it("keeps an edited specification when the same product is added again", () => {
+    const withSpec: CatalogProduct = { ...evi, specification: "COP: 4.3" };
+    const first = addCatalogLine([blank], withSpec).map((r) => ({ ...r, specification: "COP: 4.5 at this site" }));
+    const rows = addCatalogLine(first, withSpec);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity).toBe("2");
+    expect(rows[0].specification).toBe("COP: 4.5 at this site");
+  });
+
+  it("does not take over a last row where only a specification has been typed", () => {
+    const specOnly: QuoteRow = { description: "", quantity: "1", unitPrice: "", specification: "Voltage: 415 V" };
+    expect(addCatalogLine([specOnly], evi)).toHaveLength(2);
+  });
 });
 
 describe("parseCellNumber", () => {

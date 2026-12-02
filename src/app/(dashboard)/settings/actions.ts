@@ -9,7 +9,8 @@ import { canManage } from "@/lib/rbac";
 import type { ActionState } from "@/lib/action-state";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { resolveLogo } from "@/lib/logo";
-import { addOptionSchema, companyProfileSchema, optionIdSchema, slaSchema } from "@/lib/validation/settings";
+import { joinPoints, pointsProblem, splitPoints } from "@/lib/quotation-points";
+import { addOptionSchema, companyProfileSchema, optionIdSchema, slaSchema, standardPointsSchema } from "@/lib/validation/settings";
 
 const DENIED: ActionState = { error: "Only an administrator can change settings." };
 
@@ -61,6 +62,45 @@ export async function updateCompanyProfile(_prev: ActionState, formData: FormDat
   await logActivity({ userId: user.id, action: "COMPANY_PROFILE_UPDATED", entityType: "Settings", entityId: "company" });
   revalidatePath("/settings");
   return { message: "Company profile saved." };
+}
+
+/**
+ * The points every new quotation starts with (its terms and conditions). A quotation copies them when it is made, so
+ * changing them here never changes a quotation that already exists.
+ */
+export async function updateStandardPoints(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (!canManage(user.role, "settings")) return DENIED;
+
+  const parsed = standardPointsSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
+
+  const points = splitPoints(parsed.data.standardPoints);
+  const problem = pointsProblem(points);
+  if (problem) return { error: problem };
+  const standardPoints = joinPoints(points) || null;
+
+  await prisma.companyProfile.upsert({
+    where: { id: "singleton" },
+    create: { id: "singleton", legalName: "Adreco Engineering Pvt Ltd", standardPoints },
+    update: { standardPoints },
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: "STANDARD_POINTS_UPDATED",
+    entityType: "Settings",
+    entityId: "standard-points",
+    details: { points: points.length },
+  });
+  revalidatePath("/settings");
+  revalidatePath("/quotations/new");
+  return {
+    message:
+      points.length === 0
+        ? "The standard points were cleared. New quotations start without points."
+        : `Saved ${points.length} standard point${points.length === 1 ? "" : "s"}. New quotations start with them.`,
+  };
 }
 
 export async function updateSlaPolicies(_prev: ActionState, formData: FormData): Promise<ActionState> {

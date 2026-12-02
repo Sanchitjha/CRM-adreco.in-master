@@ -11,6 +11,7 @@ import { SectionCard, Avatar } from "@/components/ui";
 import { AttachmentsPanel } from "@/components/attachments/attachments-panel";
 import { QuoteStatusBadge } from "@/components/quotations/quote-status-badge";
 import { QuoteStatusControl } from "@/components/quotations/quote-status-control";
+import { PointsList, SpecList } from "@/components/quotations/quotation-text";
 import { WhatsAppAction } from "@/components/whatsapp/whatsapp-modal";
 import { ActionButton } from "@/components/action-forms";
 import { convertQuotationToOrder } from "../../sales-orders/actions";
@@ -119,7 +120,10 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
                 <tbody className="divide-y divide-[var(--border)]">
                   {quote.items.map((i) => (
                     <tr key={i.id}>
-                      <td className="px-5 py-3 text-slate-700" data-label="Description">{i.description}</td>
+                      <td className="px-5 py-3 text-slate-700" data-label="Description">
+                        {i.description}
+                        <SpecList text={i.specification} />
+                      </td>
                       <td className="px-5 py-3 text-right tabular-nums text-slate-600" data-label="Qty">{i.quantity}</td>
                       <td className="px-5 py-3 text-right tabular-nums text-slate-600" data-label="Unit price">{formatINR(Number(i.unitPrice))}</td>
                       <td className="px-5 py-3 text-right font-medium tabular-nums text-slate-800" data-label="Amount">
@@ -140,8 +144,8 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
                 </SectionCard>
               )}
               {quote.terms && (
-                <SectionCard title="Terms" icon={FileText}>
-                  <p className="whitespace-pre-line text-sm text-slate-700">{quote.terms}</p>
+                <SectionCard title="Terms and conditions" icon={FileText}>
+                  <PointsList text={quote.terms} className="text-sm text-slate-700" />
                 </SectionCard>
               )}
             </div>

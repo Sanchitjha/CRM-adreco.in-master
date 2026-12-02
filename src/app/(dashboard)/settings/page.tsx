@@ -12,12 +12,14 @@ import { isMailConfigured } from "@/lib/mailer";
 import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
 import { getAiStatus } from "@/lib/ai";
 import { logoLinkForForm } from "@/lib/logo";
+import { joinPoints, splitPoints } from "@/lib/quotation-points";
 import {
   addSettingOption,
   deleteSettingOption,
   toggleSettingOption,
   updateCompanyProfile,
   updateSlaPolicies,
+  updateStandardPoints,
 } from "./actions";
 import { saveAdminDailyUpdate, sendDailyUpdateNow } from "./daily-update-actions";
 import { testAi } from "./ai-actions";
@@ -101,6 +103,30 @@ export default async function SettingsPage() {
               defaultValue: profile?.bankDetails,
               placeholder: "Account name, number, IFSC, branch",
               span: 2,
+            },
+          ]}
+        />
+      </SectionCard>
+
+      <SectionCard
+        title="Standard quotation points"
+        description="The terms and conditions every new quotation starts with"
+        icon={ListChecks}
+      >
+        <AutoForm
+          action={updateStandardPoints}
+          submitLabel="Save standard points"
+          columns={1}
+          fields={[
+            {
+              kind: "textarea",
+              name: "standardPoints",
+              label: "Points",
+              rows: 10,
+              defaultValue: joinPoints(splitPoints(profile?.standardPoints)),
+              placeholder:
+                "One point to a line, for example:\nPrices are ex-works and exclusive of GST.\nPayment: 50% advance with the order, balance before dispatch.",
+              hint: "Whoever makes a quotation starts with these points and can remove or change any of them for that quotation. Changing them here does not change quotations that already exist.",
             },
           ]}
         />

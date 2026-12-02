@@ -3,7 +3,13 @@
  * rule for turning a pick from the product catalog into a row. Kept free of React so it can be unit-tested.
  */
 
-export type QuoteRow = { description: string; quantity: string; unitPrice: string };
+export type QuoteRow = {
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  /** Technical details printed under the description, one "Label: value" per line. Empty or missing for none. */
+  specification?: string;
+};
 
 /* ---------------------------------------------------------------------------------------------------------------
  * Rows copied from a spreadsheet or a Word table
@@ -118,6 +124,10 @@ export type CatalogProduct = {
   isSparePart: boolean;
   /** The catalog's customer price, or null when none has been set. */
   customerPrice: number | null;
+  /** Heating capacity in kW, which is shown next to the name in the picker when the name does not say it. */
+  heatingCapacityKw?: number | null;
+  /** The product's technical details as "Label: value" lines (see product-spec.ts); empty when it has none. */
+  specification?: string;
 };
 
 /** The line text a catalog product produces, e.g. "EVI Heat Pump 30 kW (EVI-30)". */
@@ -127,8 +137,9 @@ export function catalogLineDescription(product: Pick<CatalogProduct, "name" | "m
 
 /**
  * Adds a catalog product to the quote's line items. Picking a product that is already on the quote adds one more
- * unit to its line; otherwise it takes over an untouched last row, or becomes a new line at the customer price.
- * The price is copied once and stays editable, so a later catalog change never alters a quote.
+ * unit to its line; otherwise it takes over an untouched last row, or becomes a new line at the customer price, with the
+ * product's specification under the description. The price and the specification are copied once and stay editable, so
+ * a later catalog change never alters a quote.
  */
 export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): QuoteRow[] {
   const description = catalogLineDescription(product);
@@ -142,9 +153,11 @@ export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): Quote
     description,
     quantity: "1",
     unitPrice: product.customerPrice === null ? "" : String(product.customerPrice),
+    ...(product.specification ? { specification: product.specification } : {}),
   };
 
   const last = rows[rows.length - 1];
-  const lastIsUntouched = !!last && last.description.trim() === "" && last.unitPrice.trim() === "";
+  const lastIsUntouched =
+    !!last && last.description.trim() === "" && last.unitPrice.trim() === "" && (last.specification ?? "").trim() === "";
   return lastIsUntouched ? [...rows.slice(0, -1), line] : [...rows, line];
 }

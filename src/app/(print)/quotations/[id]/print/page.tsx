@@ -13,6 +13,7 @@ import { computeQuoteTotals } from "@/lib/validation/quotation";
 import { loadPrintSheets } from "@/lib/quotation-sheets";
 import { PrintButton } from "@/components/print-button";
 import { ExtraSheets } from "@/components/quotations/extra-sheets";
+import { PointsList, SpecList } from "@/components/quotations/quotation-text";
 
 export default async function PrintQuotationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -150,7 +151,10 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
             {quote.items.map((item, index) => (
               <tr key={item.id} className="break-inside-avoid border-b border-slate-200 align-top">
                 <td className="px-2 py-2 text-slate-500">{index + 1}</td>
-                <td className="px-2 py-2 whitespace-pre-line">{item.description}</td>
+                <td className="px-2 py-2">
+                  <span className="whitespace-pre-line">{item.description}</span>
+                  <SpecList text={item.specification} />
+                </td>
                 <td className="px-2 py-2 text-right tabular-nums">{item.quantity}</td>
                 <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.unitPrice))}</td>
                 <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.lineTotal))}</td>
@@ -191,7 +195,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
             {quote.terms && (
               <div>
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Terms &amp; conditions</h2>
-                <p className="mt-1 whitespace-pre-line text-xs text-slate-700">{quote.terms}</p>
+                <PointsList text={quote.terms} className="mt-1 text-xs text-slate-700" />
               </div>
             )}
           </section>

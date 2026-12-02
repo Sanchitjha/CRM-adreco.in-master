@@ -112,6 +112,14 @@ printed after the quotation, in the order they were added, so Print / Save as PD
 print page leaves them out. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
 Sheets are kept in the file storage (S3) like the other photos and files.
 
+**Standard points and specifications on a quotation:** under Settings, *Standard quotation points* holds the terms and
+conditions that every new quotation starts with. On the quotation form they are a numbered list of points: change any of
+them, remove the ones that do not apply, or add your own. The quotation keeps its own copy, so changing the standard list
+later does not change quotations already made, and *Reset to the standard points* puts them back. When a machine is picked
+from the product catalog, its specification (capacity in kW, input power, COP, refrigerant, compressor, heat exchanger,
+operating range and warranty, from the details kept on the product) is filled in under its description; it can be changed
+or cleared for that quotation, and it prints under the description.
+
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start
 from it). It also has a *state* (one of the Indian states and union territories) and a *city*, and the leads page can be
