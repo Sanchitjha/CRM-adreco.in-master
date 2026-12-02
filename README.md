@@ -112,6 +112,13 @@ printed after the quotation, in the order they were added, so Print / Save as PD
 print page leaves them out. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
 Sheets are kept in the file storage (S3) like the other photos and files.
 
+**Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
+*exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start
+from it). It also has a *state* (one of the Indian states and union territories) and a *city*, and the leads page can be
+filtered by either; the export follows the filter. The price shown for a lead is the exact price of its quotation once
+there is one, and the estimated budget only until then. The *next follow-up date* of a lead cannot be a day that has
+already passed (the Indian calendar day counts as today).
+
 **Machines installed before the CRM:** under Warranty, *Add existing installation* records one customer's machines
 (model, capacity in kW, how many, installation date, the warranty period and, if there is one, the AMC with its yearly
 charge), and *Import from Excel* does a whole list: the file is checked first and only then imported, hotels of one group

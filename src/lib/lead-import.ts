@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { parseCsv } from "@/lib/csv";
 import { extractEmail, firstAmount, guessCategory, parseFlexibleDate, splitPeople, type Person } from "@/lib/prospect-parse";
+import { normaliseState } from "@/lib/indian-states";
+import { tidyCity } from "@/lib/lead-location";
 
 /** Rows in one sheet. A few months of a sales team's sheet is a few thousand rows at most. */
 export const MAX_IMPORT_ROWS = 20000;
@@ -31,6 +33,11 @@ export type ImportRow = {
   phone: string;
   email: string | null;
   address: string | null;
+  /** The exact address of the site, when the file has a column for it. */
+  siteAddress: string | null;
+  /** One of the Indian states, when the file has a State column that names one. */
+  state: string | null;
+  city: string | null;
   productCategory: string | null;
   requirementNotes: string | null;
   budget: number | null;
@@ -77,6 +84,9 @@ export type ImportField =
   | "phone"
   | "email"
   | "address"
+  | "siteAddress"
+  | "state"
+  | "city"
   | "productCategory"
   | "requirementNotes"
   | "budget"
@@ -97,7 +107,10 @@ export const IMPORT_FIELDS: { field: ImportField; label: string; meaning: string
   { field: "customerName", label: "Customer name", meaning: "the name of the customer, company or contact person" },
   { field: "phone", label: "Phone", meaning: "the phone or mobile number" },
   { field: "email", label: "Email", meaning: "an email address" },
-  { field: "address", label: "Address / location", meaning: "address, city, area or site location" },
+  { field: "address", label: "Address / location", meaning: "the address, area or location given with the enquiry (not the state or city, which have their own columns)" },
+  { field: "siteAddress", label: "Exact site address", meaning: "the exact address or location of the site where the machine will be installed" },
+  { field: "state", label: "State", meaning: "the Indian state or union territory of the project" },
+  { field: "city", label: "City", meaning: "the city or town of the project" },
   { field: "productCategory", label: "Product category", meaning: "the product or category the customer is interested in" },
   { field: "requirementNotes", label: "Requirement / project", meaning: "the project or requirement description, size, notes" },
   { field: "budget", label: "Budget", meaning: "budget, deal value or amount" },
@@ -117,7 +130,10 @@ const FIELD_ALIASES: Record<Field, string[]> = {
   customerName: ["customername", "customer", "name", "client", "clientname", "company", "companyname", "party", "contactperson", "contactname"],
   phone: ["phone", "phonenumber", "mobile", "mobilenumber", "contact", "contactno", "contactnumber", "whatsapp", "tel"],
   email: ["email", "emailaddress", "emailid", "mail"],
-  address: ["address", "siteaddress", "location", "city", "area", "site", "companynamelocation", "companylocation"],
+  address: ["address", "location", "area", "site", "companynamelocation", "companylocation"],
+  siteAddress: ["siteaddress", "exactaddress", "exactlocation", "sitelocation", "projectaddress", "projectlocation"],
+  state: ["state", "statename", "stateut"],
+  city: ["city", "cityname", "town", "cityortown"],
   productCategory: ["productcategory", "category", "product", "interest", "interestedin"],
   budget: ["budget", "value", "estimatedvalue", "amount", "dealvalue"],
   source: ["source", "leadsource", "channel", "origin"],
@@ -297,6 +313,9 @@ export function parseLeadTable(
       prospect.row.contacts.push(...alsoOnRow(line, others));
       // A contact's row often carries the project details too; lend them to the prospect if it has none.
       prospect.row.address ??= cellOf(cells, "address") || null;
+      prospect.row.siteAddress ??= cellOf(cells, "siteAddress") || null;
+      prospect.row.state ??= normaliseState(cellOf(cells, "state"));
+      prospect.row.city ??= tidyCity(cellOf(cells, "city"));
       prospect.row.requirementNotes ??= projectText || null;
       prospect.quote ??= cellOf(cells, "quote") || null;
       if (followDate) prospect.dates.push(followDate);
@@ -312,7 +331,10 @@ export function parseLeadTable(
     const phone = cellOf(cells, "phone");
     const emailCell = cellOf(cells, "email");
     const projectText = cellOf(cells, "requirementNotes");
-    const address = cellOf(cells, "address");
+    const stateText = cellOf(cells, "state");
+    const state = normaliseState(stateText);
+    // A State cell that names no state (a typo, "Pan India") is kept with the address instead of being lost.
+    const address = [cellOf(cells, "address"), stateText !== "" && !state ? stateText : ""].filter(Boolean).join(", ");
     const budget = parseBudget(cellOf(cells, "budget"));
     const followRaw = cellOf(cells, "followUpDate");
     const nextDate = followRaw ? parseFlexibleDate(followRaw) : null;
@@ -346,6 +368,9 @@ export function parseLeadTable(
         // Emails are often typed into the project or address column, so look there when there is no Email column value.
         email: emailCell || extractEmail(projectText) || extractEmail(address) || null,
         address: address || null,
+        siteAddress: cellOf(cells, "siteAddress") || null,
+        state,
+        city: tidyCity(cellOf(cells, "city")),
         productCategory: cellOf(cells, "productCategory") || null,
         requirementNotes: projectText || null,
         budget: budget as number | null,
@@ -370,11 +395,12 @@ export function parseLeadTable(
 /** The sample file offered for download: the headers we expect and one example row. */
 export const IMPORT_TEMPLATE: string[][] = [
   [
-    "Customer name", "Phone", "Email", "Address", "Product category", "Budget", "Source", "Requirement notes", "Owner email",
-    "Contact role", "Next follow-up", "Remarks", "Quote given",
+    "Customer name", "Phone", "Email", "Address", "State", "City", "Product category", "Budget", "Source", "Requirement notes",
+    "Owner email", "Contact role", "Next follow-up", "Remarks", "Quote given",
   ],
   [
-    "Hotel Sai Residency", "+91 98765 43210", "purchase@example.com", "Pune, Maharashtra", "Commercial Heat Pump", "1250000", "Website enquiry",
-    "40 kW hot water for 60 rooms", "", "Owner", "2027-01-15", "Called twice, wants a site visit", "",
+    "Hotel Sai Residency", "+91 98765 43210", "purchase@example.com", "Baner Road, near the stadium", "Maharashtra", "Pune",
+    "Commercial Heat Pump", "1250000", "Website enquiry", "40 kW hot water for 60 rooms", "", "Owner", "2027-01-15",
+    "Called twice, wants a site visit", "",
   ],
 ];

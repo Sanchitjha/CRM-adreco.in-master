@@ -106,6 +106,8 @@ async function search(term: string, role: Parameters<typeof canView>[0], userId:
               { phone: { contains: term } },
               { email: like },
               { address: like },
+              { siteAddress: like },
+              { city: like },
               { contacts: { some: { OR: [{ name: like }, { phone: { contains: term } }] } } },
             ],
           },

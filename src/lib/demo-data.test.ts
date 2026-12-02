@@ -29,6 +29,13 @@ describe("demoProspectSheet", () => {
     expect(parsed.rows.filter((r) => r.status === "QUOTED").every((r) => r.budget !== null)).toBe(true);
   });
 
+  it("gives every prospect a state and a city, over several states, so the leads can be filtered by place", () => {
+    expect(parsed.rows.every((r) => r.state !== null && r.city !== null)).toBe(true);
+    expect(new Set(parsed.rows.map((r) => r.state)).size).toBeGreaterThanOrEqual(5);
+    // The address column is untouched: it still says where in the city the prospect is.
+    expect(parsed.rows.every((r) => (r.address ?? "").includes(r.city!))).toBe(true);
+  });
+
   it("has other people on about half of the projects", () => {
     const withContacts = parsed.rows.filter((r) => r.contacts.length > 0).length;
     expect(withContacts).toBeGreaterThanOrEqual(10);

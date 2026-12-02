@@ -6,6 +6,7 @@ import { TriangleAlert } from "lucide-react";
 import { createLead } from "@/app/(dashboard)/leads/actions";
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { CONTACT_ROLES, PROJECT_STAGES } from "@/lib/lead-options";
+import { INDIAN_STATES } from "@/lib/indian-states";
 
 type SalesUser = { id: string; name: string };
 type DealerOption = { id: string; name: string };
@@ -15,11 +16,14 @@ export function NewLeadForm({
   categories,
   sources,
   dealers,
+  cities,
 }: {
   salesUsers: SalesUser[] | null;
   categories: string[];
   sources: string[];
   dealers: DealerOption[];
+  /** Cities already saved on leads, offered as suggestions while a city is typed. */
+  cities: string[];
 }) {
   const [state, formAction, pending] = useActionState(createLead, INITIAL_ACTION_STATE);
   const formRef = useRef<HTMLFormElement>(null);
@@ -84,7 +88,37 @@ export function NewLeadForm({
         </div>
       </div>
 
-      <Field label="Address" name="address" placeholder="Site / billing address" />
+      <Field label="Address" name="address" placeholder="The address given with the enquiry" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="state" className="label">
+            State
+          </label>
+          <select id="state" name="state" className="select" defaultValue="">
+            <option value="">Select a state…</option>
+            {INDIAN_STATES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="city" className="label">
+            City
+          </label>
+          <input id="city" name="city" list="lead-cities" placeholder="e.g. Jaipur" autoComplete="off" className="input" />
+          <datalist id="lead-cities">
+            {cities.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </div>
+      </div>
+      <p className="-mt-3 text-xs text-slate-400">
+        The state and city let you view the leads of one place. The exact site address can be added on the lead later.
+      </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
@@ -138,7 +172,7 @@ export function NewLeadForm({
             ))}
           </select>
         </div>
-        <Field label="Budget (₹)" name="budget" type="number" placeholder="Estimated value" />
+        <Field label="Estimated budget (₹)" name="budget" type="number" placeholder="Before a quotation is made" />
       </div>
 
       {dealers.length > 0 && (

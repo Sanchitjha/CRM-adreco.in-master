@@ -227,7 +227,7 @@ export default async function SerialDetailPage({ params }: { params: Promise<{ i
                   label: "Customer",
                   value: serial.lead ? <CustomerLink role={user.role} leadId={serial.lead.id} name={serial.lead.customerName} /> : null,
                 },
-                { label: "Site", value: serial.lead?.address },
+                { label: "Site", value: serial.lead?.siteAddress ?? serial.lead?.address },
                 { label: "Capacity", value: serial.product.heatingCapacityKw ? `${Number(serial.product.heatingCapacityKw)} kW` : null },
                 {
                   label: "Sales order",

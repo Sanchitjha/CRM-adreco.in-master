@@ -19,6 +19,7 @@ import { STATUS_LABELS } from "@/components/status-badge";
 import { StatCard, SectionCard, EmptyState, Badge } from "@/components/ui";
 import { formatINR } from "@/lib/utils";
 import { endOfTodayIst, istHour } from "@/lib/dates";
+import { leadPrice } from "@/lib/lead-price";
 import { WhatsAppAction } from "@/components/whatsapp/whatsapp-modal";
 import { LifecycleStatsRow } from "@/components/lifecycle-stats-row";
 import { lifecycleStats } from "@/lib/lifecycle-stats";
@@ -139,7 +140,11 @@ export default async function DashboardHome() {
     prisma.lead.groupBy({ by: ["status"], where: leadWhere, _count: { _all: true } }),
     prisma.lead.findMany({
       where: { ...leadWhere, status: { notIn: ["CONVERTED", "LOST"] } },
-      include: { followUps: { orderBy: { followUpDate: "desc" }, take: 1 }, assignedTo: true },
+      include: {
+        followUps: { orderBy: { followUpDate: "desc" }, take: 1 },
+        assignedTo: true,
+        quotations: { select: { id: true, quoteNumber: true, status: true, grandTotal: true, createdAt: true } },
+      },
     }),
   ]);
 
@@ -171,10 +176,8 @@ export default async function DashboardHome() {
   ];
   const funnelMax = Math.max(1, ...funnel.map((f) => count(f.status)));
 
-  const activePipelineBudget = openLeads.reduce(
-    (sum, l) => (l.budget ? sum + Number(l.budget) : sum),
-    0,
-  );
+  // What the open deals are worth: the exact price of a lead's quotation once there is one, its estimated budget until then.
+  const activePipelineBudget = openLeads.reduce((sum, l) => sum + (leadPrice(l.budget, l.quotations).amount ?? 0), 0);
 
   return (
     <div className="space-y-6">

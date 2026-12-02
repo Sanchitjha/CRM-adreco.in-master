@@ -62,7 +62,7 @@ export async function convertQuotationToOrder(_prev: ActionState, formData: Form
         quotationId: quote.id,
         createdById: user.id,
         billingAddress: quote.lead.address,
-        shippingAddress: quote.siteSurvey?.siteAddress ?? quote.lead.address,
+        shippingAddress: quote.siteSurvey?.siteAddress ?? quote.lead.siteAddress ?? quote.lead.address,
         subtotal: quote.subtotal,
         discountPct: quote.discountPct,
         gstPct: quote.gstPct,

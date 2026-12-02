@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { logActivity } from "@/lib/activity-log";
 import { findDuplicateLeads } from "@/lib/lead-dedupe";
+import { normaliseState } from "@/lib/indian-states";
+import { tidyCity } from "@/lib/lead-location";
 
 /** Constant-time comparison, so response timing can't be used to guess the secret one character at a time. */
 function secretMatches(provided: string | null, expected: string): boolean {
@@ -39,6 +41,10 @@ export async function POST(req: Request) {
     const requirementNotes = body.Description || body.notes || body.requirementNotes || null;
     const source = body.Lead_Source || body.source || "Zoho CRM";
     const budget = body.Budget || body.Amount ? String(body.Budget || body.Amount) : null;
+    // Where the enquiry is from, when the form asked. A state that is not one of the Indian states is dropped.
+    const address = body.Address || body.Street || body.address ? String(body.Address || body.Street || body.address).trim() : null;
+    const state = normaliseState(String(body.State || body.state || ""));
+    const city = tidyCity(String(body.City || body.city || ""));
 
     if (!phone) {
       return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
@@ -70,6 +76,9 @@ export async function POST(req: Request) {
         customerName,
         phone,
         email,
+        address: address || null,
+        state,
+        city,
         productCategory,
         requirementNotes,
         source,

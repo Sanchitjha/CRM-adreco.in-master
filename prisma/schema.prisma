@@ -158,9 +158,18 @@ model Lead {
   customerName     String
   phone            String
   email            String?
+  /// The address that came in with the enquiry, as it was given.
   address          String?
+  /// The exact location of the site, which often differs from the address above (an office, a billing address). Filled
+  /// in or corrected later, once the site is known.
+  siteAddress      String?
+  /// Where the project is, so that the leads can be viewed for one state or one city. The state is one of the Indian
+  /// states or union territories (see src/lib/indian-states.ts); the city is free text.
+  state            String?
+  city             String?
   productCategory  String?
   requirementNotes String?
+  /// The estimated budget typed with the enquiry. Once the lead has a quotation, its exact price is shown instead.
   budget           Decimal?   @db.Decimal(12, 2)
   source           String?
   status           LeadStatus @default(NEW)
@@ -221,6 +230,8 @@ model Lead {
   @@index([dealerId])
   @@index([importBatchId])
   @@index([createdAt])
+  @@index([state])
+  @@index([city])
 }
 
 /// One run of the lead importer (a file, possibly with several sheets), so that imports can be listed and the leads
