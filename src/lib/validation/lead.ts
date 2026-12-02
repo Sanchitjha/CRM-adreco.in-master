@@ -15,6 +15,9 @@ export const createLeadSchema = z.object({
   phone: z.string().trim().min(1, "Phone is required"),
   email: z.union([z.string().trim().email("Enter a valid email"), z.literal("")]).optional(),
   address: z.string().trim().optional(),
+  /** One of the Indian states (checked against the list in the action, which also accepts abbreviations). */
+  state: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(100).optional(),
   productCategory: z.string().trim().optional(),
   requirementNotes: z.string().trim().optional(),
   budget: z.union([z.coerce.number().positive(), z.literal("")]).optional(),
@@ -25,6 +28,14 @@ export const createLeadSchema = z.object({
   projectStage: z.string().trim().max(80).optional(),
   referredBy: z.string().trim().max(200).optional(),
   competitor: z.string().trim().max(120).optional(),
+});
+
+/** Where the project is: the state and city to filter the leads by, and the exact address of the site. */
+export const updateLeadLocationSchema = z.object({
+  leadId: z.string().min(1),
+  state: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(100, "The city name is too long").optional(),
+  siteAddress: z.string().trim().max(1000, "The site address is too long (at most 1000 characters)").optional(),
 });
 
 /** Another person on a lead's project: the owner, the site in-charge, the contractor, the architect. */

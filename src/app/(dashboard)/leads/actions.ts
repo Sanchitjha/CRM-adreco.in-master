@@ -8,11 +8,15 @@ import { logActivity } from "@/lib/activity-log";
 import { nextDepartmentName } from "@/lib/department-pipeline";
 import { createRequiredDocuments } from "@/lib/document-requirements";
 import { findDuplicateLeads } from "@/lib/lead-dedupe";
+import { checkNextFollowUpDate } from "@/lib/follow-up-date";
 import type { ActionState } from "@/lib/action-state";
+import { normaliseState } from "@/lib/indian-states";
+import { tidyAddress, tidyCity } from "@/lib/lead-location";
 import {
   addFollowUpSchema,
   assignLeadSchema,
   createLeadSchema,
+  updateLeadLocationSchema,
   updateStatusSchema,
 } from "@/lib/validation/lead";
 
@@ -40,6 +44,9 @@ export async function createLead(_prevState: ActionState, formData: FormData): P
 
   const assignedToId = session.user.role === "SALES" ? session.user.id : data.assignedToId || null;
 
+  const state = normaliseState(data.state);
+  if (data.state && !state) return { error: "Choose a state from the list." };
+
   // The same customer is easy to enter twice (a call, then a website form), so stop and show the existing record
   // unless the person has already seen the warning and chosen to create the lead anyway.
   if (formData.get("confirmDuplicate") !== "1") {
@@ -61,6 +68,8 @@ export async function createLead(_prevState: ActionState, formData: FormData): P
       phone: data.phone,
       email: data.email || null,
       address: data.address || null,
+      state,
+      city: tidyCity(data.city),
       productCategory: data.productCategory || null,
       requirementNotes: data.requirementNotes || null,
       budget: data.budget === "" || data.budget === undefined ? null : data.budget,
@@ -86,6 +95,42 @@ export async function createLead(_prevState: ActionState, formData: FormData): P
   redirect(`/leads/${lead.id}`);
 }
 
+/**
+ * Saves where a lead's project is: its state and city (for filtering the leads) and the exact site address, which
+ * often differs from the address that came in with the enquiry. The administrator and the lead's own sales rep may.
+ */
+export async function updateLeadLocation(_prevState: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  const parsed = updateLeadLocationSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
+  const data = parsed.data;
+
+  const state = normaliseState(data.state);
+  if (data.state && !state) return { error: "Choose a state from the list." };
+
+  const { lead, allowed } = await assertCanAccessLead(data.leadId, session.user.id, session.user.role);
+  if (!lead || !allowed) return { error: "You do not have access to this lead." };
+
+  const city = tidyCity(data.city);
+  const siteAddress = tidyAddress(data.siteAddress);
+
+  await prisma.lead.update({ where: { id: lead.id }, data: { state, city, siteAddress } });
+
+  await logActivity({
+    userId: session.user.id,
+    action: "LEAD_LOCATION_UPDATED",
+    entityType: "Lead",
+    entityId: lead.id,
+    details: { state, city, siteAddressChanged: siteAddress !== lead.siteAddress },
+  });
+
+  revalidatePath(`/leads/${lead.id}`);
+  revalidatePath("/leads");
+  return { message: "Location saved." };
+}
+
 export async function addFollowUp(_prevState: ActionState, formData: FormData): Promise<ActionState> {
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -93,6 +138,10 @@ export async function addFollowUp(_prevState: ActionState, formData: FormData): 
   const parsed = addFollowUpSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const data = parsed.data;
+
+  // The date field already refuses earlier days, but the form can be posted without it, so the rule is kept here too.
+  const next = checkNextFollowUpDate(data.nextFollowUpDate);
+  if (!next.ok) return { error: next.error };
 
   const { lead, allowed } = await assertCanAccessLead(data.leadId, session.user.id, session.user.role);
   if (!lead || !allowed) return { error: "You do not have access to this lead." };
@@ -102,7 +151,7 @@ export async function addFollowUp(_prevState: ActionState, formData: FormData): 
       leadId: data.leadId,
       userId: session.user.id,
       note: data.note,
-      nextFollowUpDate: data.nextFollowUpDate ? new Date(data.nextFollowUpDate) : null,
+      nextFollowUpDate: next.date,
       outcome: data.outcome || null,
     },
   });
@@ -115,7 +164,7 @@ export async function addFollowUp(_prevState: ActionState, formData: FormData): 
   });
 
   revalidatePath(`/leads/${data.leadId}`);
-  return {};
+  return { message: "Follow-up saved." };
 }
 
 export async function updateLeadStatus(_prevState: ActionState, formData: FormData): Promise<ActionState> {

@@ -84,7 +84,8 @@ export async function createInstallation(_prev: ActionState, formData: FormData)
         createdById: user.id,
         technicianId,
         status: scheduledFor ? "SCHEDULED" : "PENDING",
-        siteAddress: textOrNull(d.siteAddress) ?? lead.address,
+        // The exact site address when the lead has one: the machine goes there, not to the address that came with the enquiry.
+        siteAddress: textOrNull(d.siteAddress) ?? lead.siteAddress ?? lead.address,
         contactPerson: textOrNull(d.contactPerson) ?? lead.customerName,
         contactPhone: textOrNull(d.contactPhone) ?? lead.phone,
         scheduledFor,

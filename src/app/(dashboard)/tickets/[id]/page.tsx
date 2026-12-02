@@ -175,10 +175,10 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
                   },
                   {
                     label: "Site",
-                    value: ticket.lead.address ? (
+                    value: (ticket.lead.siteAddress ?? ticket.lead.address) ? (
                       <span className="inline-flex items-start gap-1.5">
                         <MapPin className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
-                        {ticket.lead.address}
+                        {ticket.lead.siteAddress ?? ticket.lead.address}
                       </span>
                     ) : null,
                   },

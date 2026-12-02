@@ -28,7 +28,8 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { formatINR } from "@/lib/utils";
-import { formatDate, today } from "@/lib/dates";
+import { formatDate, toDateInput, today } from "@/lib/dates";
+import { leadPrice } from "@/lib/lead-price";
 import { amcState } from "@/lib/lifecycle";
 import { AMC_STATE, INSTALLATION_STATUS, ORDER_STATUS, TICKET_STATUS, type StatusMeta } from "@/lib/statuses";
 import { canAccessDepartment, canAccessSurveys, canAccessQuotations, canView } from "@/lib/rbac";
@@ -49,6 +50,11 @@ import { generateHeuristicInsight, toLeadForAi } from "@/lib/ai";
 import { listMessages } from "@/lib/chat";
 import { ChatConversation } from "@/components/chat/chat-conversation";
 import { LeadEmailSection } from "@/components/leads/lead-email-section";
+import { AutoForm, type FieldDef } from "@/components/auto-form";
+import { INDIAN_STATES } from "@/lib/indian-states";
+import { knownCities } from "@/lib/lead-location-data";
+import { leadScope } from "@/lib/scope";
+import { updateLeadLocation } from "@/app/(dashboard)/leads/actions";
 
 function formatBudget(value: unknown): string {
   if (value === null || value === undefined) return "—";
@@ -107,6 +113,10 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
       })
     : [];
 
+  // The exact price of the quotation once there is one; the estimated budget typed with the enquiry only until then.
+  const price = leadPrice(lead.budget, lead.quotations);
+  const quotedTotal = price.quote ? Number(price.quote.grandTotal) : null;
+
   const details: { icon: typeof Phone; label: string; value: React.ReactNode }[] = [
     { icon: Phone, label: "Phone", value: lead.phone },
     { icon: Mail, label: "Email", value: lead.email ?? "—" },
@@ -115,7 +125,38 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
     ...(lead.projectStage ? [{ icon: Building2, label: "Project stage", value: lead.projectStage }] : []),
     ...(lead.competitor ? [{ icon: Swords, label: "Competitor in mind", value: lead.competitor }] : []),
     ...(lead.referredBy ? [{ icon: Share2, label: "Referred by", value: lead.referredBy }] : []),
-    { icon: IndianRupee, label: "Budget", value: formatBudget(lead.budget) },
+    price.quote
+      ? {
+          icon: IndianRupee,
+          label: "Quoted price",
+          value: (
+            <>
+              {canAccessQuotations(session!.user.role) ? (
+                <Link href={`/quotations/${price.quote.id}`} className="font-semibold hover:text-brand-600">
+                  {formatINR(quotedTotal!)}
+                </Link>
+              ) : (
+                <span className="font-semibold">{formatINR(quotedTotal!)}</span>
+              )}
+              <span className="block text-xs text-slate-400">
+                {price.quote.quoteNumber} · {price.quote.status.toLowerCase()}
+              </span>
+            </>
+          ),
+        }
+      : {
+          icon: IndianRupee,
+          label: "Estimated budget",
+          value: (
+            <>
+              {formatBudget(lead.budget)}
+              <span className="block text-xs text-slate-400">No quotation yet</span>
+            </>
+          ),
+        },
+    ...(price.quote && lead.budget !== null
+      ? [{ icon: IndianRupee, label: "Estimated budget", value: formatBudget(lead.budget) }]
+      : []),
     { icon: Radio, label: "Source", value: lead.source ?? "—" },
     {
       icon: Handshake,
@@ -132,7 +173,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         "Direct enquiry"
       ),
     },
-    { icon: MapPin, label: "Address", value: lead.address ?? "—" },
+    { icon: MapPin, label: "Address (as received)", value: lead.address ?? "—" },
   ];
 
   const role = session!.user.role;
@@ -183,6 +224,36 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   const thread = await prisma.chatChannel.findUnique({ where: { leadId: lead.id }, select: { id: true } });
   const threadMessages = thread ? await listMessages(thread.id) : [];
 
+  // Where the project is. The people who may log follow-ups and change the status may also correct this, and the exact
+  // site address usually differs from the address that came in with the enquiry.
+  const cities = canManageSalesFields ? await knownCities(leadScope(session!.user.role, session!.user.id)) : [];
+  const locationFields: FieldDef[] = [
+    { kind: "hidden", name: "leadId", value: lead.id },
+    {
+      kind: "select",
+      name: "state",
+      label: "State",
+      placeholder: "Select a state…",
+      options: INDIAN_STATES.map((s) => ({ value: s, label: s })),
+      defaultValue: lead.state,
+    },
+    { name: "city", label: "City", placeholder: "e.g. Jaipur", defaultValue: lead.city, list: cities },
+    {
+      kind: "textarea",
+      name: "siteAddress",
+      label: "Exact site address",
+      rows: 3,
+      placeholder: "Building, street, area, landmark and PIN code",
+      defaultValue: lead.siteAddress,
+      hint: lead.address ? `Address given with the enquiry: ${lead.address}` : undefined,
+    },
+  ];
+  const locationRows: [string, string | null][] = [
+    ["State", lead.state],
+    ["City", lead.city],
+    ["Exact site address", lead.siteAddress],
+  ];
+
   return (
     <div className="space-y-6">
       <Link href="/leads" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 pointer-coarse:min-h-10">
@@ -210,8 +281,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
             leadId={lead.id}
             productCategory={lead.productCategory}
             budget={lead.budget ? Number(lead.budget) : null}
-            quoteNumber={lead.quotations[0]?.quoteNumber}
-            grandTotal={lead.quotations[0] ? Number(lead.quotations[0].grandTotal) : null}
+            quoteNumber={price.quote?.quoteNumber}
+            grandTotal={quotedTotal}
             suggestedMessage={generateHeuristicInsight(leadForAi).suggestedWhatsAppMessage}
             variant="button"
             label="WhatsApp"
@@ -238,8 +309,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               leadId={lead.id}
               productCategory={lead.productCategory}
               budget={lead.budget ? Number(lead.budget) : null}
-              quoteNumber={lead.quotations[0]?.quoteNumber}
-              grandTotal={lead.quotations[0] ? Number(lead.quotations[0].grandTotal) : null}
+              quoteNumber={price.quote?.quoteNumber}
+              grandTotal={quotedTotal}
             />
           </Suspense>
           {activeStage && (
@@ -254,7 +325,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
           {canManageSalesFields && (
             <SectionCard title="Log a follow-up" description="Record a call, visit or message" icon={MessageSquarePlus}>
-              <FollowUpForm leadId={lead.id} />
+              <FollowUpForm leadId={lead.id} minDate={toDateInput(today())} />
             </SectionCard>
           )}
 
@@ -500,6 +571,32 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
                 <p className="text-xs font-medium text-slate-400">Requirement notes</p>
                 <p className="mt-1 text-sm text-slate-700">{lead.requirementNotes}</p>
               </div>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            title="Site location"
+            description="State and city, to view the leads of one place, and the exact address of the site"
+            icon={MapPin}
+          >
+            {canManageSalesFields ? (
+              <AutoForm
+                action={updateLeadLocation}
+                fields={locationFields}
+                columns={1}
+                compact
+                submitLabel="Save location"
+                pendingLabel="Saving…"
+              />
+            ) : (
+              <dl className="space-y-3.5">
+                {locationRows.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-slate-400">{label}</dt>
+                    <dd className="whitespace-pre-line text-sm text-slate-800">{value ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
           </SectionCard>
 

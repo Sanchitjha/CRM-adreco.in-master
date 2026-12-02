@@ -65,7 +65,7 @@ export default async function NewInstallationPage({
       label: "Site address",
       kind: "textarea",
       rows: 2,
-      defaultValue: order?.shippingAddress ?? selectedLead?.address,
+      defaultValue: order?.shippingAddress ?? selectedLead?.siteAddress ?? selectedLead?.address,
       span: 2,
     },
     { name: "contactPerson", label: "Site contact", defaultValue: selectedLead?.customerName },

@@ -12,9 +12,11 @@ import {
   Calendar,
   AlertCircle,
   ExternalLink,
+  MapPin,
 } from "lucide-react";
 import { Avatar, Badge } from "@/components/ui";
 import { formatINR } from "@/lib/utils";
+import { priceLabel } from "@/lib/lead-price";
 import { WhatsAppAction } from "@/components/whatsapp/whatsapp-modal";
 import { quickMoveLeadStage } from "@/app/(dashboard)/leads/actions";
 
@@ -34,6 +36,12 @@ export interface KanbanLead {
   hasSurvey?: boolean;
   hasQuotation?: boolean;
   quotationAmount?: number | null;
+  /** The price to show: the exact figure of the lead's quotation, or the estimated budget while there is none. */
+  dealValue?: number | null;
+  dealBasis?: "quoted" | "estimate" | null;
+  quoteNumber?: string | null;
+  /** "Jaipur, Rajasthan": where the project is, when that has been saved. */
+  location?: string | null;
   aiScore?: number;
   aiWinProbability?: "High" | "Medium" | "Low";
 }
@@ -69,7 +77,7 @@ export function LeadKanban({
   const stageStats = KANBAN_COLUMNS.reduce<Record<LeadStatus, { count: number; total: number }>>(
     (acc, col) => {
       const colLeads = leads.filter((l) => l.status === col.status);
-      const total = colLeads.reduce((sum, l) => sum + (l.budget ? Number(l.budget) : 0), 0);
+      const total = colLeads.reduce((sum, l) => sum + (l.dealValue ?? 0), 0);
       acc[col.status] = { count: colLeads.length, total };
       return acc;
     },
@@ -78,7 +86,7 @@ export function LeadKanban({
 
   // Open deals only, matching the dashboard: won and lost leads are no longer "in the pipeline".
   const totalPipelineBudget = leads.reduce(
-    (sum, l) => (l.status !== "LOST" && l.status !== "CONVERTED" && l.budget ? sum + Number(l.budget) : sum),
+    (sum, l) => (l.status !== "LOST" && l.status !== "CONVERTED" ? sum + (l.dealValue ?? 0) : sum),
     0,
   );
 
@@ -135,6 +143,7 @@ export function LeadKanban({
             <p className="text-2xl font-bold tracking-tight text-white">
               {formatINR(totalPipelineBudget)}
             </p>
+            <p className="mt-0.5 text-[11px] text-slate-400">Quoted price where there is a quotation, estimated budget otherwise</p>
           </div>
         </div>
 
@@ -220,6 +229,12 @@ export function LeadKanban({
                                 {lead.productCategory}
                               </span>
                             )}
+                            {lead.location && (
+                              <span className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
+                                <MapPin className="size-3 shrink-0" />
+                                <span className="truncate">{lead.location}</span>
+                              </span>
+                            )}
                           </div>
 
                           {/* 1-Click WhatsApp trigger */}
@@ -233,11 +248,13 @@ export function LeadKanban({
                           />
                         </div>
 
-                        {/* Middle: Deal Value */}
-                        <div className="mt-2.5 flex items-baseline justify-between border-t border-slate-100 pt-2">
-                          <span className="text-xs text-slate-400">Deal Value</span>
+                        {/* Middle: the price, which is the exact figure of the quotation once there is one */}
+                        <div className="mt-2.5 flex items-baseline justify-between gap-2 border-t border-slate-100 pt-2">
+                          <span className="text-xs text-slate-400" title={lead.quoteNumber ? `Quotation ${lead.quoteNumber}` : undefined}>
+                            {priceLabel(lead.dealBasis ?? null)}
+                          </span>
                           <span className="text-sm font-bold text-slate-900">
-                            {lead.budget ? formatINR(Number(lead.budget)) : "—"}
+                            {lead.dealValue ? formatINR(lead.dealValue) : "—"}
                           </span>
                         </div>
 

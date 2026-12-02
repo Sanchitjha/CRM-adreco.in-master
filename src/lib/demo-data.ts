@@ -10,9 +10,10 @@ const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 export const DEMO_PROSPECT_COUNT = 40;
 
-/** The columns of a sales team's sheet, plus the optional Source and Referred by columns the importer understands. */
+/** The columns of a sales team's sheet, plus the optional Source, Referred by, State and City columns the importer understands. */
 export const DEMO_SHEET_HEADER = [
   "Date", "Sr.No.", "Contact No.", "Name", "Company Name/Location", "Project", "Follow-up", "Remarks", "Quote", "Source", "Referred by",
+  "State", "City",
 ];
 
 type Stage = "NEW" | "CONTACTED" | "FOLLOW_UP" | "QUOTED";
@@ -42,6 +43,26 @@ const LOCATIONS = [
   "Malviya Nagar, Jaipur", "RS Puram, Coimbatore", "Vijayanagar, Mysuru", "Alkapuri, Vadodara", "Adajan, Surat",
   "Rajarampuri, Kolhapur", "Lonavala", "Calangute, Goa", "Edappally, Kochi", "Gomti Nagar, Lucknow", "Saheed Nagar, Bhubaneswar",
 ];
+/** The city and state of each place above, so that the demo prospects have a state and a city to filter the leads by. */
+const PLACE_OF: Record<string, { city: string; state: string }> = {
+  "Baner, Pune": { city: "Pune", state: "Maharashtra" },
+  "Kothrud, Pune": { city: "Pune", state: "Maharashtra" },
+  "Wakad, Pune": { city: "Pune", state: "Maharashtra" },
+  "Gangapur Road, Nashik": { city: "Nashik", state: "Maharashtra" },
+  "Dharampeth, Nagpur": { city: "Nagpur", state: "Maharashtra" },
+  "Vijay Nagar, Indore": { city: "Indore", state: "Madhya Pradesh" },
+  "Malviya Nagar, Jaipur": { city: "Jaipur", state: "Rajasthan" },
+  "RS Puram, Coimbatore": { city: "Coimbatore", state: "Tamil Nadu" },
+  "Vijayanagar, Mysuru": { city: "Mysuru", state: "Karnataka" },
+  "Alkapuri, Vadodara": { city: "Vadodara", state: "Gujarat" },
+  "Adajan, Surat": { city: "Surat", state: "Gujarat" },
+  "Rajarampuri, Kolhapur": { city: "Kolhapur", state: "Maharashtra" },
+  Lonavala: { city: "Lonavala", state: "Maharashtra" },
+  "Calangute, Goa": { city: "Calangute", state: "Goa" },
+  "Edappally, Kochi": { city: "Kochi", state: "Kerala" },
+  "Gomti Nagar, Lucknow": { city: "Lucknow", state: "Uttar Pradesh" },
+  "Saheed Nagar, Bhubaneswar": { city: "Bhubaneswar", state: "Odisha" },
+};
 // Spellings as people type them; the importer turns each into one of the CRM's standard roles.
 const CONTACT_ROLES = [
   "Owner", "Site Incharge", "Site Incharge", "Contractor", "Plumber", "Civil Contractor", "Architect", "PMC", "MEP Incharge",
@@ -232,8 +253,11 @@ export function demoProspectSheet(now: Date = new Date()): string[][] {
     const source = pick(SOURCES);
     const referredBy = source === "Referral" ? pick(["Existing customer", `Architect Mr. ${pick(SURNAMES)}`, `Plumber Mr. ${pick(SURNAMES)}`, "Hotel association"]) : "";
 
+    // The place is the end of the company text, which was picked from LOCATIONS above.
+    const place = PLACE_OF[LOCATIONS.find((l) => company.endsWith(l)) ?? ""] ?? { city: "", state: "" };
     rows.push([
       dayFirst(today - between(youngest, oldest)), String(i + 1), phone(), name, company, project, followUp, remarksFor(stage), quote, source, referredBy,
+      place.state, place.city,
     ]);
 
     // Other people on the project get their own unnumbered rows. A prospect nobody has spoken to yet has none, so it stays new.
@@ -242,7 +266,7 @@ export function demoProspectSheet(now: Date = new Date()): string[][] {
         const role = pick(CONTACT_ROLES);
         const label = chance(0.8) ? `${person()} (${role})` : person();
         const note = chance(0.35) ? `Visited the site on ${shortDate(today - between(2, 20))}` : "";
-        rows.push(["", "", phone(), label, "", "", "", note, "", "", ""]);
+        rows.push(["", "", phone(), label, "", "", "", note, "", "", "", "", ""]);
       }
     }
   }

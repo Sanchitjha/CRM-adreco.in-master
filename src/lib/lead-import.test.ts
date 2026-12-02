@@ -18,7 +18,7 @@ describe("parseBudget", () => {
 
 describe("parseLeadCsv", () => {
   it("maps common header names and keeps the rows", () => {
-    const csv = "Name,Mobile,E-mail,City,Category,Value,Lead Source,Notes\nHotel Sai,98765 43210,a@b.co,Pune,EVI Heat Pump,\"₹ 5,00,000\",Referral,Needs 30 kW";
+    const csv = "Name,Mobile,E-mail,City,State,Category,Value,Lead Source,Notes\nHotel Sai,98765 43210,a@b.co,pune,MH,EVI Heat Pump,\"₹ 5,00,000\",Referral,Needs 30 kW";
     const out = parseLeadCsv(csv);
     expect(out.fatal).toBeNull();
     expect(out.problems).toEqual([]);
@@ -29,7 +29,10 @@ describe("parseLeadCsv", () => {
         contactRole: null,
         phone: "98765 43210",
         email: "a@b.co",
-        address: "Pune",
+        address: null,
+        siteAddress: null,
+        state: "Maharashtra",
+        city: "Pune",
         productCategory: "EVI Heat Pump",
         requirementNotes: "Needs 30 kW",
         budget: 500000,
@@ -81,8 +84,8 @@ describe("parseLeadCsv", () => {
   it("recognises every column of the downloadable template", () => {
     const header = IMPORT_TEMPLATE[0];
     const row = [
-      "Hotel Sai", "9876543210", "a@b.co", "Pune", "EVI Heat Pump", "100000", "Referral", "Needs 30 kW", "Sales@Adreco.in",
-      "Owner", "15/01/2027", "Called twice", "7kW, 185000/-",
+      "Hotel Sai", "9876543210", "a@b.co", "Baner Road", "Rajasthan", "jaipur", "EVI Heat Pump", "100000", "Referral",
+      "Needs 30 kW", "Sales@Adreco.in", "Owner", "15/01/2027", "Called twice", "7kW, 185000/-",
     ];
     const out = parseLeadCsv(toCsv([header, row]));
     expect(out.problems).toEqual([]);
@@ -91,7 +94,9 @@ describe("parseLeadCsv", () => {
       contactRole: "Owner",
       phone: "9876543210",
       email: "a@b.co",
-      address: "Pune",
+      address: "Baner Road",
+      state: "Rajasthan",
+      city: "Jaipur",
       productCategory: "EVI Heat Pump",
       budget: 100000,
       source: "Referral",
@@ -109,6 +114,46 @@ describe("parseLeadCsv", () => {
     expect(out.rows).toHaveLength(1);
     expect(out.rows[0].phone).toBe("+91 98765 43210");
     expect(out.rows[0].followUp?.nextDate).toBe("2027-01-15");
+    expect(out.rows[0]).toMatchObject({ state: "Maharashtra", city: "Pune", address: "Baner Road, near the stadium" });
+  });
+
+  it("reads the exact site address, the state and the city from their own columns", () => {
+    const csv = [
+      "Name,Phone,Address,Site address,State,City",
+      "Hotel Sai,9876543210,Head office Mumbai,Plot 12 MIDC Chakan,maharashtra,PUNE",
+      "Raj Dairy,9876543211,,,Orissa,Bhubaneswar",
+    ].join("\n");
+    const out = parseLeadCsv(csv);
+    expect(out.problems).toEqual([]);
+    expect(out.rows[0]).toMatchObject({
+      address: "Head office Mumbai",
+      siteAddress: "Plot 12 MIDC Chakan",
+      state: "Maharashtra",
+      city: "Pune",
+    });
+    expect(out.rows[1]).toMatchObject({ address: null, siteAddress: null, state: "Odisha", city: "Bhubaneswar" });
+  });
+
+  it("keeps a State cell that names no state with the address instead of losing it", () => {
+    const out = parseLeadCsv("Name,Phone,Address,State\nHotel Sai,9876543210,Baner Road,Pan India\nRaj,9876543211,,Atlantis");
+    expect(out.rows[0]).toMatchObject({ address: "Baner Road, Pan India", state: null });
+    expect(out.rows[1]).toMatchObject({ address: "Atlantis", state: null });
+  });
+
+  it("no longer reads a City column as the address", () => {
+    const out = parseLeadCsv("Name,Phone,City\nRaj,9876543210,Pune");
+    expect(out.rows[0]).toMatchObject({ address: null, city: "Pune" });
+  });
+
+  it("lends the place on a contact's row to the prospect above it when the prospect has none", () => {
+    const out = parseLeadTable([
+      ["Sr.No.", "Name", "Phone", "City", "State", "Site address"],
+      ["1", "Hotel Sai", "9876543210", "", "", ""],
+      ["", "Mr Rao (Owner)", "9876543211", "surat", "gujarat", "Plot 7, Udhna"],
+    ]);
+    expect(out.problems).toEqual([]);
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]).toMatchObject({ city: "Surat", state: "Gujarat", siteAddress: "Plot 7, Udhna" });
   });
 
   it("turns Remarks into a follow-up note and a Date column into the enquiry date", () => {
