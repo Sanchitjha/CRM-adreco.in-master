@@ -283,12 +283,21 @@ export const DEMO_PRODUCTS = [
   { name: "Pool Heat Pump 33 kW", modelCode: "DEMO-P33", category: "Swimming Pool Heat Pump", series: "Aqua", description: "Resort and club pools.", heatingCapacityKw: 33, inputPowerKw: 6.1, cop: 5.4, refrigerant: "R32", compressor: "Rotary inverter", heatExchanger: "Titanium coil", operatingRange: "-5°C to 43°C ambient", warrantyMonths: 24, dealerPrice: 280000, customerPrice: 345000, stockQty: 3 },
 ];
 
-/** Made-up standard quotation points for a demo (the real ones are set by the company under Settings). */
+/**
+ * Made-up standard quotation points for a demo (the real ones are set by the company under Settings). A line that starts
+ * with "# " is a heading: it is not numbered, and the points under it are numbered from 1 again.
+ */
 export const DEMO_STANDARD_POINTS = [
+  "# Price and validity",
   "Prices are ex-works and exclusive of GST unless stated.",
-  "Payment: 50% advance with the order, 40% before dispatch and 10% after commissioning.",
+  "This quotation is valid for 30 days from its date.",
+  "# Payment",
+  "50% advance with the order.",
+  "40% before dispatch.",
+  "10% after commissioning.",
+  "# Delivery and warranty",
   "Delivery within 4 to 6 weeks of the advance and the signed order.",
   "Warranty: 24 months on the compressor and 12 months on other parts, from the date of commissioning.",
+  "# Site work",
   "Civil, electrical and plumbing work at the site is the customer's responsibility.",
-  "This quotation is valid for 30 days from its date.",
 ];

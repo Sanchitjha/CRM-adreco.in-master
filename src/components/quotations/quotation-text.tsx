@@ -1,21 +1,44 @@
-import { splitPoints } from "@/lib/quotation-points";
+import { pointRows, pointSections } from "@/lib/quotation-points";
 
 /**
- * The points of a quotation as a numbered list (a single point, such as an older quotation's one paragraph of terms, is
- * shown as it is). Used on the quotation page and on the printed copy.
+ * The points of a quotation as a numbered list. A heading, such as Payment, is not a point: it is printed in bold without a
+ * number, and the points under it are numbered from 1 again. A single point with no heading, such as an older quotation's
+ * one paragraph of terms, is shown as it is. Used on the quotation page and on the printed copy.
  */
 export function PointsList({ text, className = "" }: { text: string | null | undefined; className?: string }) {
-  const points = splitPoints(text);
-  if (points.length === 0) return null;
-  if (points.length === 1) return <p className={className}>{points[0]}</p>;
+  const rows = pointRows(text);
+  if (rows.length === 0) return null;
+
+  if (!rows.some((row) => row.heading)) {
+    if (rows.length === 1) return <p className={className}>{rows[0].text}</p>;
+    return (
+      <ol className={`list-decimal space-y-0.5 pl-5 ${className}`}>
+        {rows.map((row, i) => (
+          <li key={i} className="break-inside-avoid">
+            {row.text}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
   return (
-    <ol className={`list-decimal space-y-0.5 pl-5 ${className}`}>
-      {points.map((point, i) => (
-        <li key={i} className="break-inside-avoid">
-          {point}
-        </li>
+    <div className={className}>
+      {pointSections(rows).map((section, i) => (
+        <div key={i} className={i > 0 ? "mt-2.5" : ""}>
+          {section.heading && <h3 className="break-after-avoid font-semibold text-slate-900">{section.heading}</h3>}
+          {section.points.length > 0 && (
+            <ol className={`list-decimal space-y-0.5 pl-5 ${section.heading ? "mt-0.5" : ""}`}>
+              {section.points.map((point, j) => (
+                <li key={j} className="break-inside-avoid">
+                  {point}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       ))}
-    </ol>
+    </div>
   );
 }
 

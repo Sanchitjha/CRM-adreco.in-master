@@ -9,7 +9,7 @@ import { canManage } from "@/lib/rbac";
 import type { ActionState } from "@/lib/action-state";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { resolveLogo } from "@/lib/logo";
-import { joinPoints, pointsProblem, splitPoints } from "@/lib/quotation-points";
+import { pointCounts, pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
 import { addOptionSchema, companyProfileSchema, optionIdSchema, slaSchema, standardPointsSchema } from "@/lib/validation/settings";
 
 const DENIED: ActionState = { error: "Only an administrator can change settings." };
@@ -75,10 +75,11 @@ export async function updateStandardPoints(_prev: ActionState, formData: FormDat
   const parsed = standardPointsSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
 
-  const points = splitPoints(parsed.data.standardPoints);
-  const problem = pointsProblem(points);
+  const rows = pointRows(parsed.data.standardPoints);
+  const problem = pointsProblem(rows);
   if (problem) return { error: problem };
-  const standardPoints = joinPoints(points) || null;
+  const standardPoints = pointsText(rows) || null;
+  const { points, headings } = pointCounts(rows);
 
   await prisma.companyProfile.upsert({
     where: { id: "singleton" },
@@ -91,15 +92,16 @@ export async function updateStandardPoints(_prev: ActionState, formData: FormDat
     action: "STANDARD_POINTS_UPDATED",
     entityType: "Settings",
     entityId: "standard-points",
-    details: { points: points.length },
+    details: { points, headings },
   });
   revalidatePath("/settings");
   revalidatePath("/quotations/new");
+  const headingNote = headings > 0 ? ` and ${headings} heading${headings === 1 ? "" : "s"}` : "";
   return {
     message:
-      points.length === 0
+      rows.length === 0
         ? "The standard points were cleared. New quotations start without points."
-        : `Saved ${points.length} standard point${points.length === 1 ? "" : "s"}. New quotations start with them.`,
+        : `Saved ${points} standard point${points === 1 ? "" : "s"}${headingNote}. New quotations start with them.`,
   };
 }
 

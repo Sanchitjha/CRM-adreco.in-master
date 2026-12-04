@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { canAccessQuotations } from "@/lib/rbac";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
 import { getCompanyProfile } from "@/lib/settings";
-import { splitPoints } from "@/lib/quotation-points";
+import { pointRows } from "@/lib/quotation-points";
 import { PageHeader, Card, EmptyState } from "@/components/ui";
 import { QuotationForm } from "@/components/quotations/quotation-form";
 
@@ -32,7 +32,7 @@ export default async function NewQuotationPage({
   // Active catalog products the quote can be built from (only for roles that may see prices).
   const products = await loadCatalogProducts(role);
   // A new quotation starts with the company's standard points (Settings, Standard quotation points).
-  const standardPoints = splitPoints((await getCompanyProfile())?.standardPoints);
+  const standardPoints = pointRows((await getCompanyProfile())?.standardPoints);
 
   const lockedLeadId = leadId && leads.some((l) => l.id === leadId) ? leadId : undefined;
 

@@ -1,28 +1,38 @@
 "use client";
 
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
-import { Plus, RotateCcw, Trash2 } from "lucide-react";
-import { joinPoints, splitPoints } from "@/lib/quotation-points";
+import { Heading, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { pointNumbers, pointRows, pointsText, rowNames, type PointRow } from "@/lib/quotation-points";
 
 /**
- * The points of a quotation (its terms and conditions) as a list that can be changed point by point: each one is edited
- * where it stands, removed with its own button, and new ones are added at the end. A new quotation starts with the
- * company's standard points. The points travel to the server as one hidden field, one point to a line.
+ * The points of a quotation (its terms and conditions) as a list that can be changed row by row. A row is a point, which
+ * is numbered, or a heading such as "Payment", which is not: the points under a heading are numbered from 1 again. Each
+ * row is edited where it stands, turned into a heading or back into a point with its own button, removed with another,
+ * and new ones are added at the end. A new quotation starts with the company's standard points. The list travels to the
+ * server as one hidden field, one row to a line, a heading written "# Payment" (see lib/quotation-points).
+ *
+ * The same list is used under Settings for the company's standard points (kind "standard").
  */
 export function PointsEditor({
-  points,
+  rows,
   onChange,
-  standard,
-  isNew,
+  standard = [],
+  isNew = false,
+  fieldName = "terms",
+  kind = "quotation",
 }: {
-  points: string[];
-  onChange: (points: string[]) => void;
+  rows: PointRow[];
+  onChange: (rows: PointRow[]) => void;
   /** The company's standard points, which a new quotation starts with and which can be put back. */
-  standard: string[];
+  standard?: PointRow[];
   /** A new quotation, as opposed to a saved one being changed. */
-  isNew: boolean;
+  isNew?: boolean;
+  /** The name the list goes under when the form is sent. */
+  fieldName?: string;
+  /** "standard" is the company's list under Settings; "quotation" is the list on one quotation. */
+  kind?: "quotation" | "standard";
 }) {
-  // After a point is added, the cursor goes to its box.
+  // After a row is added, the cursor goes to its box.
   const focusIndex = useRef<number | null>(null);
   useEffect(() => {
     if (focusIndex.current === null) return;
@@ -30,47 +40,65 @@ export function PointsEditor({
     focusIndex.current = null;
   });
 
-  const differsFromStandard = standard.length > 0 && joinPoints(points) !== joinPoints(standard);
+  const differsFromStandard = standard.length > 0 && pointsText(rows) !== pointsText(standard);
+
+  // The number of each point, and what each row is called ("Point 2 under Payment", "Heading 1") so that its boxes and
+  // buttons can be told apart.
+  const numbers = pointNumbers(rows);
+  const names = rowNames(rows);
 
   function change(index: number, text: string) {
-    // A point is one line; the Enter key starts the next point instead (see below).
-    onChange(points.map((p, i) => (i === index ? text.replace(/\r?\n/g, " ") : p)));
+    // A row is one line; the Enter key starts the next point instead (see below).
+    onChange(rows.map((row, i) => (i === index ? { ...row, text: text.replace(/\r?\n/g, " ") } : row)));
   }
   function remove(index: number) {
-    onChange(points.filter((_, i) => i !== index));
+    onChange(rows.filter((_, i) => i !== index));
   }
-  function addAfter(index: number) {
+  function toggleHeading(index: number) {
+    onChange(rows.map((row, i) => (i === index ? { ...row, heading: !row.heading } : row)));
+  }
+  /** A new empty point below a row; below a heading it is the first point of that heading. */
+  function addPointAfter(index: number) {
     focusIndex.current = index + 1;
-    onChange([...points.slice(0, index + 1), "", ...points.slice(index + 1)]);
+    onChange([...rows.slice(0, index + 1), { heading: false, text: "" }, ...rows.slice(index + 1)]);
+  }
+  function addAtEnd(heading: boolean) {
+    focusIndex.current = rows.length;
+    onChange([...rows, { heading, text: "" }]);
   }
   function keyDown(index: number, event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    addAfter(index);
+    addPointAfter(index);
   }
-  /** Several lines pasted into a point become several points. */
+  /** Several lines pasted into a row become several rows (a line written "# Payment" becomes a heading). */
   function paste(index: number, event: ClipboardEvent<HTMLTextAreaElement>) {
     const text = event.clipboardData.getData("text");
     if (!/\r?\n/.test(text.trim())) return;
     event.preventDefault();
-    const pasted = splitPoints(text);
+    const pasted = pointRows(text);
     if (pasted.length === 0) return;
-    const keepCurrent = points[index].trim() !== "";
-    onChange([...points.slice(0, index), ...(keepCurrent ? [points[index]] : []), ...pasted, ...points.slice(index + 1)]);
+    const keepCurrent = rows[index].text.trim() !== "";
+    onChange([...rows.slice(0, index), ...(keepCurrent ? [rows[index]] : []), ...pasted, ...rows.slice(index + 1)]);
   }
   function resetToStandard() {
-    if (window.confirm("Replace the points below with the standard points?")) onChange([...standard]);
+    if (window.confirm("Replace the points below with the standard points?")) onChange(standard.map((row) => ({ ...row })));
   }
+
+  const intro =
+    kind === "standard"
+      ? "Whoever makes a quotation starts with these and can remove or change any of them for that quotation. Changing them here does not change quotations that already exist."
+      : "The terms and conditions printed on this quotation. Change any point, remove the ones that do not apply, or add your own.";
 
   return (
     <section>
-      <input type="hidden" name="terms" value={joinPoints(points)} />
+      <input type="hidden" name={fieldName} value={pointsText(rows)} />
 
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Points</h3>
+          {kind === "quotation" && <h3 className="text-sm font-semibold text-slate-900">Points</h3>}
           <p className="text-xs text-slate-500">
-            The terms and conditions printed on this quotation. Change any point, remove the ones that do not apply, or add your own.
+            {intro} A heading, such as Payment, is not numbered; the points under it are.
           </p>
         </div>
         {differsFromStandard && (
@@ -81,26 +109,43 @@ export function PointsEditor({
         )}
       </div>
 
-      {points.length > 0 && (
+      {rows.length > 0 && (
         <ol className="space-y-2">
-          {points.map((point, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <span className="mt-2 w-6 shrink-0 text-right text-sm tabular-nums text-slate-400">{i + 1}.</span>
+          {rows.map((row, i) => (
+            <li key={i} className={`flex items-start gap-2 ${row.heading && i > 0 ? "pt-2" : ""} ${names[i].underHeading ? "pl-3 sm:pl-6" : ""}`}>
+              <span className="mt-2 w-6 shrink-0 text-right text-sm tabular-nums text-slate-400">
+                {row.heading ? <Heading className="ml-auto size-4 text-[var(--primary)]" aria-hidden="true" /> : `${numbers[i]}.`}
+              </span>
               <textarea
                 id={`point-${i}`}
-                aria-label={`Point ${i + 1}`}
+                aria-label={names[i].box}
                 // Browsers that cannot size a box to its text (field-sizing) still get room for a long point.
-                rows={Math.min(8, Math.max(2, Math.ceil(point.length / 60)))}
-                value={point}
+                rows={row.heading ? 1 : Math.min(8, Math.max(2, Math.ceil(row.text.length / 60)))}
+                value={row.text}
+                placeholder={row.heading ? "Heading, for example Payment" : undefined}
                 onChange={(e) => change(i, e.target.value)}
                 onKeyDown={(e) => keyDown(i, e)}
                 onPaste={(e) => paste(i, e)}
-                className="textarea min-w-0 flex-1 py-1.5 [field-sizing:content]"
+                className={`textarea min-w-0 flex-1 py-1.5 [field-sizing:content] ${row.heading ? "min-h-0 resize-none bg-slate-50 font-semibold" : ""}`}
               />
               <button
                 type="button"
+                onClick={() => toggleHeading(i)}
+                aria-label={names[i].toggle}
+                title={row.heading ? "Show as a point" : "Make this a heading"}
+                className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition pointer-coarse:size-11 ${
+                  row.heading
+                    ? "bg-[var(--primary-soft)] text-[var(--primary-hover)]"
+                    : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                }`}
+              >
+                <Heading className="size-4" />
+              </button>
+              <button
+                type="button"
                 onClick={() => remove(i)}
-                aria-label={`Remove point ${i + 1}`}
+                aria-label={names[i].remove}
+                title="Remove"
                 className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 pointer-coarse:size-11"
               >
                 <Trash2 className="size-4" />
@@ -110,25 +155,24 @@ export function PointsEditor({
         </ol>
       )}
 
-      {points.length === 0 && (
+      {rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-[var(--border)] px-4 py-3 text-sm text-slate-500">
-          {isNew && standard.length === 0
-            ? "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, and every new quotation will start with them. You can also add points here."
-            : "No points on this quotation."}
+          {kind === "standard"
+            ? "There are no standard points yet. Add the first one below."
+            : isNew && standard.length === 0
+              ? "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, and every new quotation will start with them. You can also add points here."
+              : "No points on this quotation."}
         </p>
       )}
 
-      <div className="mt-3">
-        <button
-          type="button"
-          onClick={() => {
-            focusIndex.current = points.length;
-            onChange([...points, ""]);
-          }}
-          className="btn btn-secondary btn-sm"
-        >
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => addAtEnd(false)} className="btn btn-secondary btn-sm">
           <Plus className="size-3.5" />
           Add a point
+        </button>
+        <button type="button" onClick={() => addAtEnd(true)} className="btn btn-secondary btn-sm">
+          <Heading className="size-3.5" />
+          Add a heading
         </button>
       </div>
     </section>

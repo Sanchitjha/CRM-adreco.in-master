@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PRODUCTS, DEMO_PROSPECT_COUNT, DEMO_STANDARD_POINTS, demoProspectSheet } from "@/lib/demo-data";
 import { buildSpecification } from "@/lib/product-spec";
+import { pointRows, pointSections, pointsProblem } from "@/lib/quotation-points";
 import { parseLeadTable } from "@/lib/lead-import";
 import { phoneKey } from "@/lib/lead-dedupe";
 import { PRODUCT_CATEGORIES } from "@/lib/validation/lead";
@@ -75,6 +76,13 @@ describe("demoProspectSheet", () => {
     for (const product of DEMO_PRODUCTS) expect(buildSpecification(product).split("\n").length, product.name).toBeGreaterThanOrEqual(6);
     const text = JSON.stringify([DEMO_STANDARD_POINTS, DEMO_PRODUCTS]);
     expect(text).not.toMatch(/jaguar|zoho|odoo|salesforce|hubspot|pipedrive|freshsales/i);
+  });
+
+  it("groups the demo standard points under headings, each heading with points under it", () => {
+    const rows = pointRows(DEMO_STANDARD_POINTS.join("\n"));
+    expect(rows.filter((r) => r.heading).length).toBeGreaterThanOrEqual(3);
+    expect(pointSections(rows).every((s) => s.heading !== null && s.points.length > 0)).toBe(true);
+    expect(pointsProblem(rows)).toBeNull();
   });
 
   it("uses unique numbers that cannot be a real mobile phone", () => {

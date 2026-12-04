@@ -114,7 +114,10 @@ Sheets are kept in the file storage (S3) like the other photos and files.
 
 **Standard points and specifications on a quotation:** under Settings, *Standard quotation points* holds the terms and
 conditions that every new quotation starts with. On the quotation form they are a numbered list of points: change any of
-them, remove the ones that do not apply, or add your own. The quotation keeps its own copy, so changing the standard list
+them, remove the ones that do not apply, or add your own. A row can also be a heading (for example *Payment*, with the
+heading button on the row or *Add a heading*): a heading is not a point, so it is printed in bold without a number, and
+the points under it are numbered from 1 again. Headings are kept in the text as a line that starts with `# `. The
+quotation keeps its own copy, so changing the standard list
 later does not change quotations already made, and *Reset to the standard points* puts them back. When a machine is picked
 from the product catalog, its specification (capacity in kW, input power, COP, refrigerant, compressor, heat exchanger,
 operating range and warranty, from the details kept on the product) is filled in under its description; it can be changed
