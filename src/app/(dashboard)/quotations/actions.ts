@@ -9,7 +9,7 @@ import { logActivity } from "@/lib/activity-log";
 import { canAccessQuotations } from "@/lib/rbac";
 import { canEditQuotation } from "@/lib/scope";
 import { stripEchoedFigures } from "@/lib/quotation-lines";
-import { joinPoints, pointsProblem, splitPoints } from "@/lib/quotation-points";
+import { pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
 import { nextNumber } from "@/lib/sequence";
 import type { ActionState } from "@/lib/action-state";
 import {
@@ -42,9 +42,9 @@ function readItems(itemsJson: string): { items: z.infer<typeof quoteItemsSchema>
   };
 }
 
-/** The points of the quotation as they are saved, one to a line (see lib/quotation-points); nothing at all is saved as null. */
+/** The points of the quotation as they are saved, one row to a line (see lib/quotation-points); nothing at all is saved as null. */
 function termsOrNull(terms: string | undefined): string | null {
-  return joinPoints(splitPoints(terms)) || null;
+  return pointsText(pointRows(terms)) || null;
 }
 
 /** ADMIN & DESIGN can quote any lead; SALES only leads assigned to them. */
@@ -89,7 +89,7 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const data = parsed.data;
 
-  const pointsError = pointsProblem(splitPoints(data.terms));
+  const pointsError = pointsProblem(pointRows(data.terms));
   if (pointsError) return { error: pointsError };
 
   const read = readItems(data.itemsJson);
@@ -176,7 +176,7 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const data = parsed.data;
 
-  const pointsError = pointsProblem(splitPoints(data.terms));
+  const pointsError = pointsProblem(pointRows(data.terms));
   if (pointsError) return { error: pointsError };
 
   const read = readItems(data.itemsJson);
