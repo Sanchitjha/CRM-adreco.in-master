@@ -125,8 +125,8 @@ export default async function SettingsPage() {
               rows: 10,
               defaultValue: joinPoints(splitPoints(profile?.standardPoints)),
               placeholder:
-                "One point to a line, for example:\nPrices are ex-works and exclusive of GST.\nPayment: 50% advance with the order, balance before dispatch.",
-              hint: "Whoever makes a quotation starts with these points and can remove or change any of them for that quotation. Changing them here does not change quotations that already exist.",
+                "One point to a line. Start a line with # to make it a heading over the points below it, for example:\n# Price\nPrices are ex-works and exclusive of GST.\n# Payment\n50% advance with the order.\nBalance before dispatch.",
+              hint: "A line that starts with # is a heading, such as # Payment: it is not numbered, and the points below it are numbered from 1. Whoever makes a quotation starts with these points and can remove or change any of them for that quotation. Changing them here does not change quotations that already exist.",
             },
           ]}
         />

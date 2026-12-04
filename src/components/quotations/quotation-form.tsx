@@ -7,7 +7,7 @@ import { createQuotation, updateQuotation } from "@/app/(dashboard)/quotations/a
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import { addCatalogLine, applyPastedRows, parsePastedRows, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
-import { splitPoints } from "@/lib/quotation-points";
+import { splitPoints, type PointEntry } from "@/lib/quotation-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
 import { PointsEditor } from "@/components/quotations/points-editor";
@@ -55,7 +55,7 @@ export function QuotationForm({
   /** Active catalog products to pick line items from; empty hides the picker. */
   products?: CatalogProduct[];
   /** The company's standard points: a new quotation starts with them, and any quotation can put them back. */
-  standardPoints?: string[];
+  standardPoints?: PointEntry[];
   lockedLeadId?: string;
   lockedSurveyId?: string;
   /** Given when a saved quotation is being changed; the form then saves over it instead of making a new one. */
@@ -68,7 +68,7 @@ export function QuotationForm({
   const [installation, setInstallation] = useState(existing?.installationCharge ?? "");
   const [transport, setTransport] = useState(existing?.transportCharge ?? "");
   // A new quotation starts with the company's standard points; a saved one with its own.
-  const [points, setPoints] = useState<string[]>(() => (existing ? splitPoints(existing.terms) : [...standardPoints]));
+  const [points, setPoints] = useState<PointEntry[]>(() => (existing ? splitPoints(existing.terms) : standardPoints.map((p) => ({ ...p }))));
 
   const lockedLead = lockedLeadId ? leads.find((l) => l.id === lockedLeadId) : undefined;
 

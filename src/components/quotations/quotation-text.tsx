@@ -1,21 +1,34 @@
-import { splitPoints } from "@/lib/quotation-points";
+import { groupPoints } from "@/lib/quotation-points";
 
 /**
- * The points of a quotation as a numbered list (a single point, such as an older quotation's one paragraph of terms, is
- * shown as it is). Used on the quotation page and on the printed copy.
+ * The points of a quotation as a numbered list. A heading stands above its points without a number, and the numbering
+ * starts again at 1 under each heading. A single point with no heading, such as an older quotation's one paragraph of
+ * terms, is shown as it is. Used on the quotation page and on the printed copy.
  */
 export function PointsList({ text, className = "" }: { text: string | null | undefined; className?: string }) {
-  const points = splitPoints(text);
-  if (points.length === 0) return null;
-  if (points.length === 1) return <p className={className}>{points[0]}</p>;
+  const sections = groupPoints(text);
+  if (sections.length === 0) return null;
+  if (sections.length === 1 && sections[0].heading === null && sections[0].points.length === 1) {
+    return <p className={className}>{sections[0].points[0]}</p>;
+  }
   return (
-    <ol className={`list-decimal space-y-0.5 pl-5 ${className}`}>
-      {points.map((point, i) => (
-        <li key={i} className="break-inside-avoid">
-          {point}
-        </li>
+    <div className={`space-y-2 ${className}`}>
+      {sections.map((section, s) => (
+        <div key={s}>
+          {/* break-after-avoid keeps a heading from being left alone at the foot of a printed page. */}
+          {section.heading !== null && <p className="break-after-avoid font-semibold text-slate-900">{section.heading}</p>}
+          {section.points.length > 0 && (
+            <ol className="list-decimal space-y-0.5 pl-5">
+              {section.points.map((point, i) => (
+                <li key={i} className="break-inside-avoid">
+                  {point}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       ))}
-    </ol>
+    </div>
   );
 }
 
