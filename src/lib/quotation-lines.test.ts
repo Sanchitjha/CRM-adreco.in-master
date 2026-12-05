@@ -4,6 +4,7 @@ import {
   applyPastedRows,
   catalogCapacities,
   catalogLineDescription,
+  machineCapacity,
   machinesByCapacity,
   parseCapacity,
   parseCellNumber,
@@ -273,5 +274,39 @@ describe("adding a heat pump by its capacity", () => {
   it("lists the capacities the catalog has, smallest first and each once", () => {
     expect(catalogCapacities(catalog)).toEqual([7.5, 33, 37]);
     expect(catalogCapacities([])).toEqual([]);
+  });
+
+  describe("a machine whose capacity was never filled in", () => {
+    const unfilled = [
+      machine("a40", "Commercial Heat Pump 40 kW", null),
+      { ...machine("code52", "Pool Heat Pump", null), modelCode: "CHP-52KW" },
+      machine("comma", "Domestic Heat Pump 7,5 kW", null),
+      machine("storage", "Buffer tank 3 kWh storage", null),
+      machine("plain", "Heat pump", null),
+      machine("spare", "Compressor 40 kW", null, true),
+      machine("both", "Heat Pump 30 kW", 33),
+    ];
+
+    it("takes the capacity its name or model code states", () => {
+      expect(machineCapacity(unfilled[0])).toBe(40);
+      expect(machineCapacity(unfilled[1])).toBe(52);
+      expect(machineCapacity(unfilled[2])).toBe(7.5);
+    });
+
+    it("does not mistake kWh, or a name with no figure, for a capacity", () => {
+      expect(machineCapacity(unfilled[3])).toBeNull();
+      expect(machineCapacity(unfilled[4])).toBeNull();
+    });
+
+    it("goes by the figure kept on the product when there is one", () => {
+      expect(machineCapacity(unfilled[6])).toBe(33);
+    });
+
+    it("lets typing the capacity find such a machine, and lists its capacity with the others", () => {
+      expect(machinesByCapacity(unfilled, 40).map((p) => p.id)).toEqual(["a40"]);
+      expect(machinesByCapacity(unfilled, 52).map((p) => p.id)).toEqual(["code52"]);
+      expect(machinesByCapacity(unfilled, 30)).toEqual([]);
+      expect(catalogCapacities(unfilled)).toEqual([7.5, 33, 40, 52]);
+    });
   });
 });
