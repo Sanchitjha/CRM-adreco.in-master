@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { ArrowLeft, FileText } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { canAccessQuotations } from "@/lib/rbac";
+import { canAccessQuotations, canManage } from "@/lib/rbac";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
 import { getCompanyProfile } from "@/lib/settings";
 import { pointRows } from "@/lib/quotation-points";
@@ -76,6 +76,7 @@ export default async function NewQuotationPage({
             leads={leads}
             products={products}
             standardPoints={standardPoints}
+            canSaveStandardPoints={canManage(role, "settings")}
             lockedLeadId={lockedLeadId}
             lockedSurveyId={lockedSurveyId}
           />

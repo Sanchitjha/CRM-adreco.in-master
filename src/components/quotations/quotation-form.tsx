@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState, type ClipboardEvent } from "react";
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { createQuotation, updateQuotation } from "@/app/(dashboard)/quotations/actions";
+import { updateStandardPoints } from "@/app/(dashboard)/settings/actions";
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import {
@@ -16,7 +17,7 @@ import {
   type CatalogProduct,
   type QuoteRow,
 } from "@/lib/quotation-lines";
-import { addProductPoints, pointRows, type PointRow } from "@/lib/quotation-points";
+import { addProductPoints, pointRows, pointsText, type PointRow } from "@/lib/quotation-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
 import { PointsEditor } from "@/components/quotations/points-editor";
@@ -56,6 +57,7 @@ export function QuotationForm({
   leads,
   products = [],
   standardPoints = [],
+  canSaveStandardPoints = false,
   lockedLeadId,
   lockedSurveyId,
   existing,
@@ -65,6 +67,8 @@ export function QuotationForm({
   products?: CatalogProduct[];
   /** The company's standard points: a new quotation starts with them, and any quotation can put them back. */
   standardPoints?: PointRow[];
+  /** Whether the signed-in person may change the standard points (an administrator): the points can then be saved as the standard from here. */
+  canSaveStandardPoints?: boolean;
   lockedLeadId?: string;
   lockedSurveyId?: string;
   /** Given when a saved quotation is being changed; the form then saves over it instead of making a new one. */
@@ -82,6 +86,8 @@ export function QuotationForm({
   const [capacity, setCapacity] = useState("");
   const [capacityNote, setCapacityNote] = useState<string | null>(null);
   const [capacityChoices, setCapacityChoices] = useState<CatalogProduct[]>([]);
+  // Whether the note is about points that were just added, so that it can point to where they are.
+  const [noteHasPoints, setNoteHasPoints] = useState(false);
 
   const lockedLead = lockedLeadId ? leads.find((l) => l.id === lockedLeadId) : undefined;
 
@@ -129,39 +135,69 @@ export function QuotationForm({
     setRows((rs) => addCatalogLine(rs, product));
     setPoints((ps) => addProductPoints(ps, product));
   }
+  /** A note under the capacity box; one that is not about points just added has no pointer to them. */
+  function showNote(text: string | null) {
+    setNoteHasPoints(false);
+    setCapacityNote(text);
+  }
+  /** Tells what putting a machine on the quotation did to the points, so that it is seen even when they are far down the page. */
+  function announceMachine(product: CatalogProduct) {
+    const hasPoints = (product.points ?? []).length > 0;
+    // (Called right after the machine was picked, when `points` is still the list as it was.)
+    const alreadyThere = hasPoints && addProductPoints(points, product).length === points.length;
+    setCapacityChoices([]);
+    if (!hasPoints) {
+      showNote(
+        `Added ${product.name}. No points are saved for this machine yet, so none were added; they can be saved on its product page, under Points on a quotation.`,
+      );
+    } else if (alreadyThere) {
+      showNote(`Added ${product.name}. Its points were already on the quotation.`);
+    } else {
+      setCapacityNote(`Added ${product.name}, with its points.`);
+      setNoteHasPoints(true);
+    }
+  }
   function addFromCatalog(productId: string) {
     const product = products.find((p) => p.id === productId);
-    if (product) pickProduct(product);
-  }
-  function addedNote(product: CatalogProduct) {
-    return `Added ${product.name}${(product.points ?? []).length > 0 ? ", with its points" : ""}.`;
+    if (!product) return;
+    pickProduct(product);
+    if (!product.isSparePart) announceMachine(product);
   }
   /** "37" finds the 37 kW machine and adds it; when several have that capacity they are offered to choose from. */
   function addByCapacity() {
     const kw = parseCapacity(capacity);
     setCapacityChoices([]);
     if (kw === null) {
-      setCapacityNote("Type the capacity in kW, for example 37.");
+      showNote("Type the capacity in kW, for example 37.");
       return;
     }
     const found = machinesByCapacity(products, kw);
     if (found.length === 0) {
       const all = catalogCapacities(products);
-      setCapacityNote(`There is no heat pump of ${kw} kW in the catalog.${all.length > 0 ? ` The catalog has ${all.join(", ")} kW.` : ""}`);
+      showNote(
+        all.length > 0
+          ? `There is no heat pump of ${kw} kW in the catalog. The catalog has ${all.join(", ")} kW.`
+          : `There is no heat pump of ${kw} kW in the catalog, and no machine there has its capacity filled in yet. Fill in Heating capacity (kW) on the machine's product page, or pick the machine from the list above.`,
+      );
     } else if (found.length === 1) {
       pickProduct(found[0]);
       setCapacity("");
-      setCapacityNote(addedNote(found[0]));
+      announceMachine(found[0]);
     } else {
       setCapacityChoices(found);
-      setCapacityNote(`There are ${found.length} heat pumps of ${kw} kW. Choose one:`);
+      showNote(`There are ${found.length} heat pumps of ${kw} kW. Choose one:`);
     }
   }
   function chooseByCapacity(product: CatalogProduct) {
     pickProduct(product);
     setCapacity("");
-    setCapacityChoices([]);
-    setCapacityNote(addedNote(product));
+    announceMachine(product);
+  }
+  /** The points on the form as the company's standard points from now on (a button for an administrator). */
+  function saveStandardPoints(list: PointRow[]) {
+    const data = new FormData();
+    data.set("standardPoints", pointsText(list));
+    return updateStandardPoints(INITIAL_ACTION_STATE, data);
   }
 
   const machines = products.filter((p) => !p.isSparePart);
@@ -284,7 +320,17 @@ export function QuotationForm({
             </div>
             {capacityNote && (
               <div role="status" className="rounded-lg bg-[var(--primary-soft)] px-3 py-2 text-xs text-slate-700">
-                <p>{capacityNote}</p>
+                <p>
+                  {capacityNote}
+                  {noteHasPoints && (
+                    <>
+                      {" "}
+                      <a href="#quotation-points" className="font-medium underline">
+                        See the points
+                      </a>
+                    </>
+                  )}
+                </p>
                 {capacityChoices.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {capacityChoices.map((p) => (
@@ -486,7 +532,13 @@ export function QuotationForm({
           defaultValue={existing?.notes ?? ""}
         />
       </div>
-      <PointsEditor rows={points} onChange={setPoints} standard={standardPoints} isNew={!existing} />
+      <PointsEditor
+        rows={points}
+        onChange={setPoints}
+        standard={standardPoints}
+        isNew={!existing}
+        onSaveStandard={canSaveStandardPoints ? saveStandardPoints : undefined}
+      />
       <p className="text-xs text-slate-500">
         Extra sheets, such as your terms and conditions sheet or the technical specification sheet of the heat pump, are
         added on the quotation page after you save. They print after the quotation.

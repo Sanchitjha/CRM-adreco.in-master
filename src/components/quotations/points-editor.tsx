@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { Heading, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { CircleCheck, Heading, Plus, RotateCcw, Save, Trash2, TriangleAlert, X } from "lucide-react";
 import { boldLinesFromHtml } from "@/lib/paste-bold";
 import { pointNumbers, pointsText, rowNames, rowsFromPastedText, type PointRow } from "@/lib/quotation-points";
 
@@ -27,6 +27,7 @@ export function PointsEditor({
   fieldName = "terms",
   kind = "quotation",
   title = "Points",
+  onSaveStandard,
 }: {
   rows: PointRow[];
   onChange: (rows: PointRow[]) => void;
@@ -40,9 +41,18 @@ export function PointsEditor({
   kind?: "quotation" | "standard" | "product";
   /** The heading above the list (not shown for "standard", whose card has its own). */
   title?: string;
+  /**
+   * Given only to someone who may change the company's standard points: it adds a button that saves the list as shown as
+   * the standard points, so the points typed or pasted once into a quotation are there at the start of every new one.
+   */
+  onSaveStandard?: (rows: PointRow[]) => Promise<{ error?: string; message?: string }>;
 }) {
   // What the last paste made of the lines, so that the person can see how they were sorted.
   const [pasteNote, setPasteNote] = useState<string | null>(null);
+  // Saving the list as the standard points: whether it is going on, how it ended, and what was saved last.
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState<{ error?: string; message?: string } | null>(null);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
   // After a row is added, the cursor goes to its box.
   const focusIndex = useRef<number | null>(null);
   useEffect(() => {
@@ -52,6 +62,10 @@ export function PointsEditor({
   });
 
   const differsFromStandard = standard.length > 0 && pointsText(rows) !== pointsText(standard);
+  // The button that makes the list the standard is there when the list has something that is not the standard already.
+  const listText = pointsText(rows);
+  const canSaveAsStandard =
+    onSaveStandard !== undefined && listText !== "" && listText !== pointsText(standard) && listText !== lastSaved;
 
   // The number of each point, and what each row is called ("Point 2 under Payment", "Heading 1") so that its boxes and
   // buttons can be told apart.
@@ -102,6 +116,27 @@ export function PointsEditor({
   function resetToStandard() {
     if (window.confirm("Replace the points below with the standard points?")) onChange(standard.map((row) => ({ ...row })));
   }
+  /** Makes the list as it stands the company's standard points, after asking, since it replaces the ones there are. */
+  async function saveAsStandard() {
+    if (!onSaveStandard) return;
+    const sure = window.confirm(
+      standard.length > 0
+        ? "Replace the company's standard points with the points below? Every new quotation will start with them. Quotations that already exist are not changed."
+        : "Save the points below as the company's standard points? Every new quotation will start with them. Quotations that already exist are not changed.",
+    );
+    if (!sure) return;
+    setSaving(true);
+    setSaveNote(null);
+    try {
+      const result = await onSaveStandard(rows);
+      setSaveNote(result);
+      if (!result.error) setLastSaved(pointsText(rows));
+    } catch {
+      setSaveNote({ error: "The points could not be saved. Check the connection and try again." });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const intro =
     kind === "standard"
@@ -111,7 +146,7 @@ export function PointsEditor({
         : "The terms and conditions printed on this quotation. Change any point, remove the ones that do not apply, or add your own.";
 
   return (
-    <section>
+    <section id={kind === "quotation" ? "quotation-points" : undefined} className="scroll-mt-20">
       <input type="hidden" name={fieldName} value={pointsText(rows)} />
 
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
@@ -182,7 +217,9 @@ export function PointsEditor({
             : kind === "product"
               ? "No points for this machine yet. Add them below, or paste them from your document."
               : isNew && standard.length === 0
-                ? "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, and every new quotation will start with them. You can also add points here."
+                ? onSaveStandard
+                  ? "There are no standard points yet. Add your points below, or paste your whole document into a box, then press Save these as the standard points: every new quotation will start with them."
+                  : "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, or by pressing Save these as the standard points on a quotation, and every new quotation will start with them. You can also add points here."
                 : "No points on this quotation."}
         </p>
       )}
@@ -210,7 +247,25 @@ export function PointsEditor({
           <Heading className="size-3.5" />
           Add a heading
         </button>
+        {canSaveAsStandard && (
+          <button type="button" onClick={saveAsStandard} disabled={saving} className="btn btn-secondary btn-sm">
+            <Save className="size-3.5" />
+            {saving ? "Saving…" : "Save these as the standard points"}
+          </button>
+        )}
       </div>
+      {saveNote?.error && (
+        <p role="alert" className="form-error mt-3 flex items-center gap-2">
+          <TriangleAlert className="size-4 shrink-0" />
+          {saveNote.error}
+        </p>
+      )}
+      {!saveNote?.error && saveNote?.message && (
+        <p role="status" className="mt-3 flex items-center gap-2 text-sm text-emerald-600">
+          <CircleCheck className="size-4 shrink-0" />
+          {saveNote.message}
+        </p>
+      )}
       <p className="mt-2 text-xs text-slate-400">
         You can paste a whole list from your document into a box: titles, lines ending in a colon and bold lines become
         headings, and every other line becomes a point.

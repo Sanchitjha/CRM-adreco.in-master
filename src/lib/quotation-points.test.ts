@@ -305,6 +305,53 @@ describe("rowsFromPastedText", () => {
     expect(rowsFromPastedText("Payment\n\n•\n50% advance\n  \n").rows).toEqual([heading("Payment"), point("50% advance")]);
   });
 
+  describe("a document whose headings are numbered or whose lists are nested", () => {
+    it("takes a numbered title for a heading when the lines under it are marked another way, or not at all", () => {
+      expect(rowsFromPastedText("1. Payment Terms\na) 50% advance\nb) 40% before dispatch\n2. Delivery\na) 4 weeks").rows).toEqual([
+        heading("Payment Terms"),
+        point("50% advance"),
+        point("40% before dispatch"),
+        heading("Delivery"),
+        point("4 weeks"),
+      ]);
+      expect(rowsFromPastedText("1. Payment Terms\n50% advance with the order\n2. Delivery\nWithin 4 weeks").rows).toEqual([
+        heading("Payment Terms"),
+        point("50% advance with the order"),
+        heading("Delivery"),
+        point("Within 4 weeks"),
+      ]);
+    });
+
+    it("keeps numbered short lines as points when the lines after them are numbered the same way", () => {
+      expect(rowsFromPastedText("1. Prices\n2. Taxes\n3. Freight").rows.map((r) => r.heading)).toEqual([false, false, false]);
+    });
+
+    it("takes a line with indented, marked lines under it for their heading, whatever it looks like", () => {
+      const nested = "1.\tPayment as per the schedule below\n\ta)\t50% advance\n\tb)\t50% before dispatch\n2.\tDelivery period\n\ta)\t4 weeks";
+      expect(rowsFromPastedText(nested).rows).toEqual([
+        heading("Payment as per the schedule below"),
+        point("50% advance"),
+        point("50% before dispatch"),
+        heading("Delivery period"),
+        point("4 weeks"),
+      ]);
+    });
+
+    it("does not take a point for a heading just because its wrapped line is indented", () => {
+      expect(rowsFromPastedText("• Payment: 50% advance with the order, balance before\n    dispatch of the material\n• GST extra").rows).toEqual([
+        point("Payment: 50% advance with the order, balance before"),
+        point("dispatch of the material"),
+        point("GST extra"),
+      ]);
+    });
+
+    it("leaves these rules aside when the document's bold lines are known", () => {
+      const bold = new Set([pasteKey("Payment terms")]);
+      const pasted = rowsFromPastedText("1. Payment terms\na) 50% advance\n2. Delivery\na) 4 weeks", bold);
+      expect(pasted.rows.map((r) => r.heading)).toEqual([true, false, false, false]);
+    });
+  });
+
   describe("with the bold lines of the document", () => {
     const bold = new Set([pasteKey("Payment terms"), pasteKey("Delivery")]);
 

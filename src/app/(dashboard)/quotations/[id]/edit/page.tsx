@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, FileText, TriangleAlert } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { canAccessQuotations } from "@/lib/rbac";
+import { canAccessQuotations, canManage } from "@/lib/rbac";
 import { canEditQuotation, canSeeQuotation } from "@/lib/scope";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
 import { getCompanyProfile } from "@/lib/settings";
@@ -83,6 +83,7 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
           leads={[{ id: quote.lead.id, customerName: quote.lead.customerName }]}
           products={products}
           standardPoints={standardPoints}
+          canSaveStandardPoints={canManage(role, "settings")}
           lockedLeadId={quote.lead.id}
           existing={existing}
         />
