@@ -61,5 +61,7 @@ export function productFields(opts: {
     { name: "customerPrice", label: "Customer price (₹)", kind: "number", min: 0, step: "0.01", defaultValue: num(p?.customerPrice) },
     { name: "datasheetUrl", label: "Datasheet / brochure link", kind: "url", defaultValue: p?.datasheetUrl, placeholder: "https://", span: 2 },
     { name: "description", label: "Description", kind: "textarea", defaultValue: p?.description, span: 2 },
+    // The points this machine brings to a quotation when it is put on one (see lib/quotation-points, addProductPoints).
+    { kind: "points", name: "quotationPoints", label: "Points on a quotation", defaultValue: p?.quotationPoints, span: 2 },
   ];
 }

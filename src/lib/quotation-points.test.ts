@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addProductPoints,
   MAX_HEADINGS,
   MAX_POINTS,
   MAX_POINT_LENGTH,
+  pasteKey,
   pointCounts,
   pointNumbers,
   pointRows,
@@ -10,6 +12,7 @@ import {
   pointsProblem,
   pointsText,
   rowNames,
+  rowsFromPastedText,
   type PointRow,
 } from "./quotation-points";
 
@@ -194,7 +197,7 @@ describe("pointsProblem", () => {
   });
 
   it("refuses too many points and a point that is too long", () => {
-    expect(pointsProblem(Array.from({ length: MAX_POINTS + 1 }, (_, i) => point(`Point ${i}`)))).toMatch(/at most 40 points/);
+    expect(pointsProblem(Array.from({ length: MAX_POINTS + 1 }, (_, i) => point(`Point ${i}`)))).toMatch(/at most 100 points/);
     expect(pointsProblem(Array.from({ length: MAX_POINTS }, (_, i) => point(`Point ${i}`)))).toBeNull();
     expect(pointsProblem([point("x".repeat(MAX_POINT_LENGTH + 1))])).toMatch(/under 500/);
     expect(pointsProblem([point("x".repeat(MAX_POINT_LENGTH))])).toBeNull();
@@ -204,7 +207,181 @@ describe("pointsProblem", () => {
     const full = Array.from({ length: MAX_POINTS }, (_, i) => point(`Point ${i}`));
     expect(pointsProblem([heading("Payment"), ...full])).toBeNull();
     expect(pointsProblem(Array.from({ length: MAX_HEADINGS }, (_, i) => heading(`Heading ${i}`)))).toBeNull();
-    expect(pointsProblem(Array.from({ length: MAX_HEADINGS + 1 }, (_, i) => heading(`Heading ${i}`)))).toMatch(/at most 20 headings/);
+    expect(pointsProblem(Array.from({ length: MAX_HEADINGS + 1 }, (_, i) => heading(`Heading ${i}`)))).toMatch(/at most 30 headings/);
     expect(pointsProblem([heading("x".repeat(MAX_POINT_LENGTH + 1))])).toMatch(/under 500/);
+  });
+});
+
+describe("pasteKey", () => {
+  it("writes a line as the paste compares it: no mark, no colon, one space, lower case", () => {
+    expect(pasteKey("1. Payment Terms:")).toBe("payment terms");
+    expect(pasteKey("# Payment")).toBe("payment");
+    expect(pasteKey("•\tPrices  are ex-works")).toBe("prices are ex-works");
+    expect(pasteKey("  (a)  Balance before dispatch ")).toBe("balance before dispatch");
+  });
+});
+
+describe("rowsFromPastedText", () => {
+  it("picks the headings out of a document, so that a heading and its lines are not all points", () => {
+    const pasted = rowsFromPastedText(
+      [
+        "Terms and Conditions",
+        "Payment",
+        "50% advance with the order",
+        "40% before dispatch",
+        "Balance after commissioning",
+        "Delivery",
+        "Within 4 to 6 weeks of the advance",
+      ].join("\n"),
+    );
+    expect(pasted.rows).toEqual([
+      heading("Terms and Conditions"),
+      heading("Payment"),
+      point("50% advance with the order"),
+      point("40% before dispatch"),
+      point("Balance after commissioning"),
+      heading("Delivery"),
+      point("Within 4 to 6 weeks of the advance"),
+    ]);
+    expect(pasted).toMatchObject({ headings: 3, points: 4 });
+  });
+
+  it("takes a line that ends with a colon as a heading and drops the colon", () => {
+    expect(rowsFromPastedText("Payment terms are as follows:\n50% advance\nbalance before dispatch").rows).toEqual([
+      heading("Payment terms are as follows"),
+      point("50% advance"),
+      point("balance before dispatch"),
+    ]);
+  });
+
+  it("takes a line in capitals as a heading, numbered or not", () => {
+    expect(rowsFromPastedText("1. PAYMENT TERMS\n50% advance\nDELIVERY\nin 4 to 6 weeks").rows).toEqual([
+      heading("PAYMENT TERMS"),
+      point("50% advance"),
+      heading("DELIVERY"),
+      point("in 4 to 6 weeks"),
+    ]);
+  });
+
+  it("takes the numbers, letters and bullets off the points, Word's and PDF's included", () => {
+    const pasted = rowsFromPastedText(
+      "1. Payment terms:\n a) 50% advance\n (b) balance before dispatch\n•\tDelivery in 4 weeks\n·\tGST extra\n\tFreight at actual\n- Octroi extra\no\tNo returns",
+    );
+    expect(pasted.rows).toEqual([
+      heading("Payment terms"),
+      point("50% advance"),
+      point("balance before dispatch"),
+      point("Delivery in 4 weeks"),
+      point("GST extra"),
+      point("Freight at actual"),
+      point("Octroi extra"),
+      point("No returns"),
+    ]);
+  });
+
+  it("keeps a line that is a sentence, or has figures in it, as a point", () => {
+    const pasted = rowsFromPastedText("Warranty\n24 months on the compressor\nGST extra\nBalance before dispatch\nPrices ex-works");
+    expect(pasted.rows.map((r) => r.heading)).toEqual([true, false, false, false, false]);
+  });
+
+  it("does not take the last line for a heading, since nothing follows it", () => {
+    expect(rowsFromPastedText("50% advance\nPayment").rows).toEqual([point("50% advance"), point("Payment")]);
+  });
+
+  it("does not take a numbered short line for a heading unless it is in capitals or ends with a colon", () => {
+    expect(rowsFromPastedText("1. Payment\n2. Delivery\n3. 50% advance").rows.map((r) => r.heading)).toEqual([false, false, false]);
+  });
+
+  it("reads a line that starts with # as a heading, as it is saved", () => {
+    expect(rowsFromPastedText("# Payment\n50% advance\n## Delivery\nin 4 weeks").rows).toEqual([
+      heading("Payment"),
+      point("50% advance"),
+      heading("Delivery"),
+      point("in 4 weeks"),
+    ]);
+  });
+
+  it("drops blank lines and lines that are only a bullet", () => {
+    expect(rowsFromPastedText("Payment\n\n•\n50% advance\n  \n").rows).toEqual([heading("Payment"), point("50% advance")]);
+  });
+
+  describe("with the bold lines of the document", () => {
+    const bold = new Set([pasteKey("Payment terms"), pasteKey("Delivery")]);
+
+    it("takes the bold lines for headings and every other line for a point", () => {
+      const pasted = rowsFromPastedText("Payment terms\nBalance Due\nDelivery\nin 4 weeks", bold);
+      expect(pasted.rows).toEqual([heading("Payment terms"), point("Balance Due"), heading("Delivery"), point("in 4 weeks")]);
+    });
+
+    it("matches a bold line however its number and spacing were written", () => {
+      expect(rowsFromPastedText("1.\tPayment  terms\n50% advance", bold).rows).toEqual([heading("Payment terms"), point("50% advance")]);
+    });
+
+    it("goes by the lines' own look instead when everything is bold, or nothing is", () => {
+      const everything = new Set([pasteKey("Payment"), pasteKey("50% advance")]);
+      expect(rowsFromPastedText("Payment\n50% advance", everything).rows).toEqual([heading("Payment"), point("50% advance")]);
+      expect(rowsFromPastedText("Payment\n50% advance", new Set()).rows).toEqual([heading("Payment"), point("50% advance")]);
+      // Most lines bold is not a document with bold headings.
+      const most = new Set(["a one", "b two", "c three", "d four", "e five"].map(pasteKey));
+      expect(rowsFromPastedText("a one\nb two\nc three\nd four\ne five\nf six", most).rows.map((r) => r.heading)).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it("still takes a line in capitals or ending with a colon for a heading", () => {
+      expect(rowsFromPastedText("Payment terms\nin advance\nDELIVERY\nnotes:\nin 4 weeks", bold).rows.map((r) => r.heading)).toEqual([
+        true,
+        false,
+        true,
+        true,
+        false,
+      ]);
+    });
+  });
+});
+
+describe("addProductPoints", () => {
+  const machine = { name: "Commercial Heat Pump 37 kW", points: [point("One unit with its controller."), point("Commissioning is included.")] };
+
+  it("adds a machine's points to the end, under a heading with its name", () => {
+    const rows = [heading("Payment"), point("50% advance")];
+    expect(addProductPoints(rows, machine)).toEqual([
+      heading("Payment"),
+      point("50% advance"),
+      heading("Commercial Heat Pump 37 kW"),
+      point("One unit with its controller."),
+      point("Commissioning is included."),
+    ]);
+  });
+
+  it("adds no heading of its own when the machine's points start with one", () => {
+    const own = { name: "Pool Heat Pump 21 kW", points: [heading("Supply"), point("One unit."), heading("Electrical"), point("Own breaker.")] };
+    expect(addProductPoints([point("GST extra")], own)).toEqual([point("GST extra"), ...own.points]);
+  });
+
+  it("adds nothing for a machine whose points are already in the list, however it was put on twice", () => {
+    const once = addProductPoints([point("GST extra")], machine);
+    expect(addProductPoints(once, machine)).toEqual(once);
+    const twice = addProductPoints(addProductPoints([], machine), machine);
+    expect(twice.filter((r) => r.heading)).toHaveLength(1);
+  });
+
+  it("adds them again when they have been changed or taken out", () => {
+    const changed = [heading("Commercial Heat Pump 37 kW"), point("One unit, supplied by us."), point("Commissioning is included.")];
+    expect(addProductPoints(changed, machine)).toHaveLength(changed.length + 3);
+  });
+
+  it("leaves the list as it was for a machine with no points, and does not change the list it was given", () => {
+    const rows = [point("GST extra")];
+    expect(addProductPoints(rows, { name: "Spare", points: [] })).toEqual(rows);
+    expect(addProductPoints(rows, { name: "Spare" })).toEqual(rows);
+    expect(addProductPoints(rows, { name: "Spare", points: [point("  ")] })).toEqual(rows);
+    addProductPoints(rows, machine);
+    expect(rows).toEqual([point("GST extra")]);
   });
 });

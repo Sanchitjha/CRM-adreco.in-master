@@ -273,8 +273,24 @@ export function demoProspectSheet(now: Date = new Date()): string[][] {
   return [DEMO_SHEET_HEADER, ...rows];
 }
 
+/**
+ * Made-up points a demo machine brings to a quotation (the company writes the real ones on each product's page). A line
+ * that starts with "# " is a heading, not a point.
+ */
+function demoMachinePoints(name: string, kw: number, inputKw: number): string {
+  return [
+    "# Supply",
+    `One ${name} with its controller and temperature sensors.`,
+    "Delivered to the site; unloading is the customer's responsibility.",
+    "# Electrical",
+    `Power input is ${inputKw} kW at full load. A separate supply with its own breaker is needed at the machine.`,
+    "# Installation",
+    `Commissioning of the ${kw} kW unit and a short training for the operator are included.`,
+  ].join("\n");
+}
+
 /** A small catalogue so quotations can be made in a demo. The model codes say DEMO, so nobody mistakes them for real ones. */
-export const DEMO_PRODUCTS = [
+const DEMO_PRODUCT_RECORDS = [
   { name: "Domestic Heat Pump 7 kW", modelCode: "DEMO-D07", category: "Domestic Heat Pump", series: "Home", description: "Hot water for a villa or flat, about 500 L a day.", heatingCapacityKw: 7, inputPowerKw: 1.6, cop: 4.4, refrigerant: "R32", compressor: "Rotary inverter", heatExchanger: "Coiled tube in tank", operatingRange: "-7°C to 43°C ambient", warrantyMonths: 24, dealerPrice: 150000, customerPrice: 185000, stockQty: 6 },
   { name: "Domestic Heat Pump 12 kW", modelCode: "DEMO-D12", category: "Domestic Heat Pump", series: "Home", description: "Hot water for a large home or a small apartment block.", heatingCapacityKw: 12, inputPowerKw: 2.7, cop: 4.4, refrigerant: "R32", compressor: "Rotary inverter", heatExchanger: "Coiled tube in tank", operatingRange: "-7°C to 43°C ambient", warrantyMonths: 24, dealerPrice: 235000, customerPrice: 290000, stockQty: 4 },
   { name: "Commercial Heat Pump 33 kW", modelCode: "DEMO-C33", category: "Commercial Heat Pump", series: "Pro", description: "Hot water for a hotel, hostel or hospital wing.", heatingCapacityKw: 33, inputPowerKw: 7.4, cop: 4.5, refrigerant: "R410A", compressor: "Scroll, two stage", heatExchanger: "Titanium shell and tube", operatingRange: "-15°C to 43°C ambient", warrantyMonths: 36, dealerPrice: 310000, customerPrice: 375000, stockQty: 3 },
@@ -282,6 +298,11 @@ export const DEMO_PRODUCTS = [
   { name: "Pool Heat Pump 21 kW", modelCode: "DEMO-P21", category: "Swimming Pool Heat Pump", series: "Aqua", description: "Keeps a private pool comfortable all year.", heatingCapacityKw: 21, inputPowerKw: 3.9, cop: 5.4, refrigerant: "R32", compressor: "Rotary inverter", heatExchanger: "Titanium coil", operatingRange: "-5°C to 43°C ambient", warrantyMonths: 24, dealerPrice: 195000, customerPrice: 240000, stockQty: 5 },
   { name: "Pool Heat Pump 33 kW", modelCode: "DEMO-P33", category: "Swimming Pool Heat Pump", series: "Aqua", description: "Resort and club pools.", heatingCapacityKw: 33, inputPowerKw: 6.1, cop: 5.4, refrigerant: "R32", compressor: "Rotary inverter", heatExchanger: "Titanium coil", operatingRange: "-5°C to 43°C ambient", warrantyMonths: 24, dealerPrice: 280000, customerPrice: 345000, stockQty: 3 },
 ];
+
+export const DEMO_PRODUCTS = DEMO_PRODUCT_RECORDS.map((p) => ({
+  ...p,
+  quotationPoints: demoMachinePoints(p.name, p.heatingCapacityKw, p.inputPowerKw),
+}));
 
 /**
  * Made-up standard quotation points for a demo (the real ones are set by the company under Settings). A line that starts
