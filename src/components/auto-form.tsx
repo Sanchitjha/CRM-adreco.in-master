@@ -1,8 +1,10 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { INITIAL_ACTION_STATE, type ActionState } from "@/lib/action-state";
+import { pointRows, type PointRow } from "@/lib/quotation-points";
+import { PointsEditor } from "@/components/quotations/points-editor";
 
 type Base = { name: string; label: string; hint?: string; span?: 1 | 2 };
 type Option = { value: string; label: string };
@@ -32,6 +34,11 @@ export type FieldDef =
       placeholder?: string;
       defaultValue?: string | null;
       rows?: number;
+    })
+  | (Base & {
+      /** A list of points and headings (see quotations/points-editor), sent as one text field, one row to a line. */
+      kind: "points";
+      defaultValue?: string | null;
     })
   | (Base & { kind: "file"; accept?: string })
   | (Base & { kind: "checkbox"; defaultChecked?: boolean })
@@ -98,7 +105,7 @@ export function AutoForm({
         {fields
           .filter((f): f is Exclude<FieldDef, { kind: "hidden" }> => f.kind !== "hidden")
           .map((f) => (
-            <div key={f.name} className={columns === 2 && (f.span === 2 || f.kind === "checkboxes") ? "sm:col-span-2" : ""}>
+            <div key={f.name} className={columns === 2 && (f.span === 2 || f.kind === "checkboxes" || f.kind === "points") ? "sm:col-span-2" : ""}>
               <FieldInput field={f} formId={formId} />
             </div>
           ))}
@@ -123,6 +130,17 @@ export function AutoForm({
         </button>
       </div>
     </form>
+  );
+}
+
+/** A list of points and headings inside a form: it keeps its rows itself and sends them as one hidden field. */
+function PointsField({ field }: { field: Extract<FieldDef, { kind: "points" }> }) {
+  const [rows, setRows] = useState<PointRow[]>(() => pointRows(field.defaultValue));
+  return (
+    <div>
+      <PointsEditor rows={rows} onChange={setRows} fieldName={field.name} kind="product" title={field.label} />
+      {field.hint && <p className="mt-1 text-xs text-slate-400">{field.hint}</p>}
+    </div>
   );
 }
 
@@ -179,6 +197,8 @@ function FieldInput({ field, formId }: { field: Exclude<FieldDef, { kind: "hidde
           {hint}
         </>
       );
+    case "points":
+      return <PointsField field={field} />;
     case "file":
       return (
         <>

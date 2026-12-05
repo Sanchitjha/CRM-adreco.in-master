@@ -665,6 +665,9 @@ model Product {
   stockQty      Int      @default(0)
   datasheetUrl  String?
 
+  // The points (terms) this machine brings to a quotation when it is put on one: one row to a line, a heading written "# Payment".
+  quotationPoints String?
+
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

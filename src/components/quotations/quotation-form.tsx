@@ -6,8 +6,17 @@ import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { createQuotation, updateQuotation } from "@/app/(dashboard)/quotations/actions";
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
-import { addCatalogLine, applyPastedRows, parsePastedRows, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
-import { pointRows, type PointRow } from "@/lib/quotation-points";
+import {
+  addCatalogLine,
+  applyPastedRows,
+  catalogCapacities,
+  machinesByCapacity,
+  parseCapacity,
+  parsePastedRows,
+  type CatalogProduct,
+  type QuoteRow,
+} from "@/lib/quotation-lines";
+import { addProductPoints, pointRows, type PointRow } from "@/lib/quotation-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
 import { PointsEditor } from "@/components/quotations/points-editor";
@@ -69,6 +78,10 @@ export function QuotationForm({
   const [transport, setTransport] = useState(existing?.transportCharge ?? "");
   // A new quotation starts with the company's standard points; a saved one with its own.
   const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : standardPoints.map((row) => ({ ...row }))));
+  // A heat pump added by typing its capacity: what was typed, what came of it, and the machines to choose from when several match.
+  const [capacity, setCapacity] = useState("");
+  const [capacityNote, setCapacityNote] = useState<string | null>(null);
+  const [capacityChoices, setCapacityChoices] = useState<CatalogProduct[]>([]);
 
   const lockedLead = lockedLeadId ? leads.find((l) => l.id === lockedLeadId) : undefined;
 
@@ -111,9 +124,44 @@ export function QuotationForm({
     e.preventDefault();
     setRows((rs) => applyPastedRows(rs, i, pasted));
   }
+  /** A product goes on the quote as a line, and the points kept on it are added to the quotation's points. */
+  function pickProduct(product: CatalogProduct) {
+    setRows((rs) => addCatalogLine(rs, product));
+    setPoints((ps) => addProductPoints(ps, product));
+  }
   function addFromCatalog(productId: string) {
     const product = products.find((p) => p.id === productId);
-    if (product) setRows((rs) => addCatalogLine(rs, product));
+    if (product) pickProduct(product);
+  }
+  function addedNote(product: CatalogProduct) {
+    return `Added ${product.name}${(product.points ?? []).length > 0 ? ", with its points" : ""}.`;
+  }
+  /** "37" finds the 37 kW machine and adds it; when several have that capacity they are offered to choose from. */
+  function addByCapacity() {
+    const kw = parseCapacity(capacity);
+    setCapacityChoices([]);
+    if (kw === null) {
+      setCapacityNote("Type the capacity in kW, for example 37.");
+      return;
+    }
+    const found = machinesByCapacity(products, kw);
+    if (found.length === 0) {
+      const all = catalogCapacities(products);
+      setCapacityNote(`There is no heat pump of ${kw} kW in the catalog.${all.length > 0 ? ` The catalog has ${all.join(", ")} kW.` : ""}`);
+    } else if (found.length === 1) {
+      pickProduct(found[0]);
+      setCapacity("");
+      setCapacityNote(addedNote(found[0]));
+    } else {
+      setCapacityChoices(found);
+      setCapacityNote(`There are ${found.length} heat pumps of ${kw} kW. Choose one:`);
+    }
+  }
+  function chooseByCapacity(product: CatalogProduct) {
+    pickProduct(product);
+    setCapacity("");
+    setCapacityChoices([]);
+    setCapacityNote(addedNote(product));
   }
 
   const machines = products.filter((p) => !p.isSparePart);
@@ -202,6 +250,54 @@ export function QuotationForm({
             </button>
           </div>
         </div>
+
+        {/* A heat pump by its capacity: type 37 and its line, specification and points are added. */}
+        {machines.length > 0 && (
+          <div className="mb-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="capacityKw" className="text-xs font-medium text-slate-500">
+                Add a heat pump by its capacity
+              </label>
+              <input
+                id="capacityKw"
+                list="capacityList"
+                inputMode="decimal"
+                autoComplete="off"
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  addByCapacity();
+                }}
+                placeholder="kW, e.g. 37"
+                className="input w-32 py-1.5 text-sm"
+              />
+              <datalist id="capacityList">
+                {catalogCapacities(products).map((kw) => (
+                  <option key={kw} value={String(kw)} />
+                ))}
+              </datalist>
+              <button type="button" onClick={addByCapacity} className="btn btn-secondary btn-sm">
+                Add by capacity
+              </button>
+            </div>
+            {capacityNote && (
+              <div role="status" className="rounded-lg bg-[var(--primary-soft)] px-3 py-2 text-xs text-slate-700">
+                <p>{capacityNote}</p>
+                {capacityChoices.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {capacityChoices.map((p) => (
+                      <button key={p.id} type="button" onClick={() => chooseByCapacity(p)} className="btn btn-secondary btn-sm">
+                        {p.name} ({p.modelCode})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="overflow-hidden rounded-lg border border-[var(--border)]">
           <div className="hidden bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-500 sm:grid sm:grid-cols-[1fr_84px_120px_120px_36px] sm:gap-2">

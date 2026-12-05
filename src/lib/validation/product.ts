@@ -22,6 +22,7 @@ export const productSchema = z.object({
   customerPrice: optionalMoney,
   stockQty: optionalInt,
   datasheetUrl: optionalUrl,
+  quotationPoints: z.string().max(20000, "The points are too long").optional(),
 });
 
 export const updateProductSchema = productSchema.extend({ productId: z.string().min(1) });

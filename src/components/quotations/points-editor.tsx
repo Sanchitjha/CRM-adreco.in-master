@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
-import { Heading, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { pointNumbers, pointRows, pointsText, rowNames, type PointRow } from "@/lib/quotation-points";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { Heading, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { boldLinesFromHtml } from "@/lib/paste-bold";
+import { pointNumbers, pointsText, rowNames, rowsFromPastedText, type PointRow } from "@/lib/quotation-points";
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * The points of a quotation (its terms and conditions) as a list that can be changed row by row. A row is a point, which
@@ -11,7 +14,10 @@ import { pointNumbers, pointRows, pointsText, rowNames, type PointRow } from "@/
  * and new ones are added at the end. A new quotation starts with the company's standard points. The list travels to the
  * server as one hidden field, one row to a line, a heading written "# Payment" (see lib/quotation-points).
  *
- * The same list is used under Settings for the company's standard points (kind "standard").
+ * Several lines pasted from a document become rows, with the headings picked out (see rowsFromPastedText).
+ *
+ * The same list is used under Settings for the company's standard points (kind "standard") and on a product's page for
+ * the points that machine brings to a quotation (kind "product").
  */
 export function PointsEditor({
   rows,
@@ -20,6 +26,7 @@ export function PointsEditor({
   isNew = false,
   fieldName = "terms",
   kind = "quotation",
+  title = "Points",
 }: {
   rows: PointRow[];
   onChange: (rows: PointRow[]) => void;
@@ -29,9 +36,13 @@ export function PointsEditor({
   isNew?: boolean;
   /** The name the list goes under when the form is sent. */
   fieldName?: string;
-  /** "standard" is the company's list under Settings; "quotation" is the list on one quotation. */
-  kind?: "quotation" | "standard";
+  /** "standard" is the company's list under Settings, "quotation" the list on one quotation, "product" a machine's own points. */
+  kind?: "quotation" | "standard" | "product";
+  /** The heading above the list (not shown for "standard", whose card has its own). */
+  title?: string;
 }) {
+  // What the last paste made of the lines, so that the person can see how they were sorted.
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
   // After a row is added, the cursor goes to its box.
   const focusIndex = useRef<number | null>(null);
   useEffect(() => {
@@ -71,15 +82,22 @@ export function PointsEditor({
     event.preventDefault();
     addPointAfter(index);
   }
-  /** Several lines pasted into a row become several rows (a line written "# Payment" becomes a heading). */
+  /**
+   * Several lines pasted into a row become several rows, with the headings picked out: a title line, a line ending in a
+   * colon, a line in capitals, a bold line (when the document's formatting came with it) or a line written "# Payment".
+   */
   function paste(index: number, event: ClipboardEvent<HTMLTextAreaElement>) {
     const text = event.clipboardData.getData("text");
     if (!/\r?\n/.test(text.trim())) return;
     event.preventDefault();
-    const pasted = pointRows(text);
-    if (pasted.length === 0) return;
+    const html = event.clipboardData.getData("text/html");
+    const pasted = rowsFromPastedText(text, html ? boldLinesFromHtml(html) : undefined);
+    if (pasted.rows.length === 0) return;
     const keepCurrent = rows[index].text.trim() !== "";
-    onChange([...rows.slice(0, index), ...(keepCurrent ? [rows[index]] : []), ...pasted, ...rows.slice(index + 1)]);
+    onChange([...rows.slice(0, index), ...(keepCurrent ? [rows[index]] : []), ...pasted.rows, ...rows.slice(index + 1)]);
+    setPasteNote(
+      `Pasted ${count(pasted.rows.length, "line")}: ${count(pasted.headings, "heading")} and ${count(pasted.points, "point")}. A line on the wrong side? Press its H button to turn it into a heading or back into a point.`,
+    );
   }
   function resetToStandard() {
     if (window.confirm("Replace the points below with the standard points?")) onChange(standard.map((row) => ({ ...row })));
@@ -88,7 +106,9 @@ export function PointsEditor({
   const intro =
     kind === "standard"
       ? "Whoever makes a quotation starts with these and can remove or change any of them for that quotation. Changing them here does not change quotations that already exist."
-      : "The terms and conditions printed on this quotation. Change any point, remove the ones that do not apply, or add your own.";
+      : kind === "product"
+        ? "These points are added to a quotation when this machine is put on it, and can be changed or removed there."
+        : "The terms and conditions printed on this quotation. Change any point, remove the ones that do not apply, or add your own.";
 
   return (
     <section>
@@ -96,7 +116,7 @@ export function PointsEditor({
 
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
-          {kind === "quotation" && <h3 className="text-sm font-semibold text-slate-900">Points</h3>}
+          {kind !== "standard" && <h3 className="text-sm font-semibold text-slate-900">{title}</h3>}
           <p className="text-xs text-slate-500">
             {intro} A heading, such as Payment, is not numbered; the points under it are.
           </p>
@@ -158,10 +178,26 @@ export function PointsEditor({
       {rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-[var(--border)] px-4 py-3 text-sm text-slate-500">
           {kind === "standard"
-            ? "There are no standard points yet. Add the first one below."
-            : isNew && standard.length === 0
-              ? "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, and every new quotation will start with them. You can also add points here."
-              : "No points on this quotation."}
+            ? "There are no standard points yet. Add the first one below, or paste the whole list from your document."
+            : kind === "product"
+              ? "No points for this machine yet. Add them below, or paste them from your document."
+              : isNew && standard.length === 0
+                ? "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, and every new quotation will start with them. You can also add points here."
+                : "No points on this quotation."}
+        </p>
+      )}
+
+      {pasteNote && (
+        <p role="status" className="mt-3 flex items-start justify-between gap-2 rounded-lg bg-[var(--primary-soft)] px-3 py-2 text-xs text-slate-700">
+          <span>{pasteNote}</span>
+          <button
+            type="button"
+            onClick={() => setPasteNote(null)}
+            aria-label="Dismiss this note"
+            className="shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700"
+          >
+            <X className="size-3.5" />
+          </button>
         </p>
       )}
 
@@ -175,6 +211,10 @@ export function PointsEditor({
           Add a heading
         </button>
       </div>
+      <p className="mt-2 text-xs text-slate-400">
+        You can paste a whole list from your document into a box: titles, lines ending in a colon and bold lines become
+        headings, and every other line becomes a point.
+      </p>
     </section>
   );
 }

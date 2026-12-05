@@ -14,9 +14,12 @@ const LEADING_MARK = /^\s*(?:\d{1,3}[.)]|[-•*])\s+/;
 /** The "#" in front of a heading ("# Payment", also "## Payment"). Without a space after it ("#1 priority") it is part of a point. */
 const HEADING_MARK = /^\s*#{1,6}(?:\s+|$)/;
 
-/** The most points a quotation (or the standard list) can have, the most headings, and the longest point or heading. */
-export const MAX_POINTS = 40;
-export const MAX_HEADINGS = 20;
+/**
+ * The most points a quotation (or the standard list, or a machine's list) can have, the most headings, and the longest
+ * point or heading. A quotation holds the standard points and those of every machine on it, so there is room for several.
+ */
+export const MAX_POINTS = 100;
+export const MAX_HEADINGS = 30;
 export const MAX_POINT_LENGTH = 500;
 
 /** A row's words on one line: a line break inside a point becomes a space. */
@@ -127,4 +130,113 @@ export function pointSections(rows: readonly PointRow[]): PointSection[] {
     }
   }
   return sections;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Points pasted from a document
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * A mark in front of a line copied from a document: a number or letter ("1.", "2)", "a)", "(iii)"), or a bullet as Word
+ * and PDFs write it ("•", "·", "▪", "-", "–"), then a space or a tab. Only used on a paste, where the lines come from
+ * outside; typed text keeps the narrower LEADING_MARK.
+ */
+const PASTED_MARK = /^\s*(?:\d{1,3}[.)]|\(?[a-zA-Z]{1,3}\)|\(\d{1,3}\)|[-*•·▪●○■□–—]|o(?=\t))\s+/;
+
+/** A line's words as the paste compares them: no mark in front, no colon at the end, one space between words, lower case. */
+export function pasteKey(line: string): string {
+  return line
+    .replace(HEADING_MARK, "")
+    .replace(PASTED_MARK, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*:$/, "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Small words that stay lower case inside a title: "Terms and Conditions", "Scope of Supply". */
+const SMALL_WORDS = new Set(["and", "or", "of", "the", "for", "to", "in", "on", "with", "by", "a", "an", "at", "as", "per", "&"]);
+
+/** Whether a short line is written like a title: "Payment", "Payment Terms", "Terms and Conditions". No figures, no full stop. */
+function looksLikeTitle(words: string): boolean {
+  if (words.length > 45 || /\d/.test(words) || /[.,;!?]$/.test(words)) return false;
+  const tokens = words.split(/\s+/);
+  if (tokens.length > 5) return false;
+  const significant = tokens.filter((token) => !SMALL_WORDS.has(token.toLowerCase()));
+  return significant.length > 0 && significant.every((token) => /^[(A-Z&]/.test(token));
+}
+
+/** Whether a line is written in capitals, as headings often are: "PAYMENT TERMS". */
+function isShouted(words: string): boolean {
+  return words.length <= 60 && /[A-Z]{3}/.test(words) && !/[a-z]/.test(words) && !/[.,;]$/.test(words);
+}
+
+/** What a paste turned into, and how many of each, so that the person can be told. */
+export type PastedRows = { rows: PointRow[]; headings: number; points: number };
+
+/**
+ * Turns several lines pasted from a document into rows, picking out the headings so that each heading and each line does
+ * not become a point. A line is a heading when it starts with "# ", ends with a colon ("Payment terms:"), is written in
+ * capitals, is in bold (`bold` holds the pasted document's bold lines as pasteKey gives them, when the clipboard carried
+ * them), or, when there is no bold to go by, is a short title such as "Payment" or "Terms and Conditions" with something
+ * after it. Everything else is a point, with its number or bullet taken off. The person can still turn any row either way.
+ */
+export function rowsFromPastedText(text: string, bold?: ReadonlySet<string>): PastedRows {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+  // Bold is a good guide when some lines are bold and some are not; a document that is all bold, mostly bold or has none says nothing.
+  const boldCount = bold ? lines.filter((line) => bold.has(pasteKey(line))).length : 0;
+  const boldLines =
+    bold !== undefined && boldCount > 0 && boldCount < lines.length && (lines.length <= 4 || boldCount <= lines.length * 0.6)
+      ? bold
+      : undefined;
+
+  const rows: PointRow[] = [];
+  lines.forEach((line, i) => {
+    if (HEADING_MARK.test(line)) {
+      const words = line.replace(HEADING_MARK, "").trim();
+      if (words !== "") rows.push({ heading: true, text: words });
+      return;
+    }
+    // (A space is added so that a line that is only a bullet or a number counts as marked, and comes to nothing.)
+    const spaced = `${line} `;
+    const marked = PASTED_MARK.test(spaced);
+    const words = (marked ? spaced.replace(PASTED_MARK, "") : line).replace(/\s+/g, " ").trim();
+    if (words === "") return;
+
+    const colon = /:$/.test(words) && words.length <= 80;
+    const inBold = boldLines !== undefined && words.length <= 80 && boldLines.has(pasteKey(line));
+    const title = boldLines === undefined && !marked && i < lines.length - 1 && looksLikeTitle(words);
+    if (colon || inBold || title || isShouted(words)) {
+      rows.push({ heading: true, text: words.replace(/\s*:$/, "").trim() });
+    } else {
+      rows.push({ heading: false, text: words });
+    }
+  });
+
+  const headings = rows.filter((row) => row.heading).length;
+  return { rows, headings, points: rows.length - headings };
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * The points a machine brings to a quotation
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Adds the points a machine brings to a quotation to the end of the list. They go under a heading with the machine's name
+ * unless they start with a heading of their own, and a machine whose points are already in the list (it was put on the
+ * quotation twice) adds nothing. Whoever makes the quotation can change or remove them like any other point.
+ */
+export function addProductPoints(rows: readonly PointRow[], product: { name: string; points?: readonly PointRow[] }): PointRow[] {
+  const block = (product.points ?? []).filter((row) => row.text.trim() !== "");
+  if (block.length === 0) return [...rows];
+
+  const same = (a: PointRow, b: PointRow) => a.heading === b.heading && a.text.trim() === b.text.trim();
+  for (let start = 0; start + block.length <= rows.length; start++) {
+    if (block.every((row, i) => same(row, rows[start + i]))) return [...rows];
+  }
+  return [...rows, ...(block[0].heading ? block : [{ heading: true, text: product.name }, ...block])];
 }

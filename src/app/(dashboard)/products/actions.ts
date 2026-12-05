@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/action-auth";
 import { canManage } from "@/lib/rbac";
 import type { ActionState } from "@/lib/action-state";
 import { DEFAULT_WARRANTY_MONTHS } from "@/lib/lifecycle";
+import { pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { adjustStockSchema, productIdSchema, productSchema, updateProductSchema } from "@/lib/validation/product";
 
@@ -34,6 +35,8 @@ function productData(d: ReturnType<typeof productSchema.parse>) {
     customerPrice: d.customerPrice ?? null,
     stockQty: d.stockQty ?? 0,
     datasheetUrl: textOrNull(d.datasheetUrl),
+    // The points this machine brings to a quotation, tidied the way a quotation's own points are (see lib/quotation-points).
+    quotationPoints: pointsText(pointRows(d.quotationPoints)) || null,
   };
 }
 
@@ -47,6 +50,8 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
 
   const parsed = productSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
+  const pointsError = pointsProblem(pointRows(parsed.data.quotationPoints));
+  if (pointsError) return { error: pointsError };
 
   let id: string;
   try {
@@ -75,6 +80,8 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
   const parsed = updateProductSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
   const { productId, ...rest } = parsed.data;
+  const pointsError = pointsProblem(pointRows(rest.quotationPoints));
+  if (pointsError) return { error: pointsError };
 
   const existing = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
   if (!existing) return { error: "Product not found." };

@@ -1,3 +1,5 @@
+import type { PointRow } from "@/lib/quotation-points";
+
 /**
  * Line-item rows as the quotation form holds them (everything is text until it is sent to the server), and the
  * rule for turning a pick from the product catalog into a row. Kept free of React so it can be unit-tested.
@@ -128,6 +130,8 @@ export type CatalogProduct = {
   heatingCapacityKw?: number | null;
   /** The product's technical details as "Label: value" lines (see product-spec.ts); empty when it has none. */
   specification?: string;
+  /** The points kept on the product, which are added to the quotation's points when it is put on the quotation. */
+  points?: PointRow[];
 };
 
 /** The line text a catalog product produces, e.g. "EVI Heat Pump 30 kW (EVI-30)". */
@@ -160,4 +164,30 @@ export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): Quote
   const lastIsUntouched =
     !!last && last.description.trim() === "" && last.unitPrice.trim() === "" && (last.specification ?? "").trim() === "";
   return lastIsUntouched ? [...rows.slice(0, -1), line] : [...rows, line];
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Adding a heat pump by its capacity
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/** A capacity as it is typed, "37", "37 kW", "37kw" or "7,5", as a number; null when it is not one. */
+export function parseCapacity(text: string): number | null {
+  const match = /^\s*(\d+(?:[.,]\d+)?)\s*(?:kw)?\s*$/i.exec(text);
+  if (!match) return null;
+  const value = Number(match[1].replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** The machines in the catalog with this capacity in kW (spare parts have none). */
+export function machinesByCapacity(products: readonly CatalogProduct[], kw: number): CatalogProduct[] {
+  return products.filter((p) => !p.isSparePart && typeof p.heatingCapacityKw === "number" && Math.abs(p.heatingCapacityKw - kw) < 0.005);
+}
+
+/** The capacities the catalog's machines have, smallest first and each once: [7, 12, 21, 33, 52]. */
+export function catalogCapacities(products: readonly CatalogProduct[]): number[] {
+  const found = new Set<number>();
+  for (const p of products) {
+    if (!p.isSparePart && typeof p.heatingCapacityKw === "number" && p.heatingCapacityKw > 0) found.add(p.heatingCapacityKw);
+  }
+  return [...found].sort((a, b) => a - b);
 }

@@ -123,6 +123,17 @@ from the product catalog, its specification (capacity in kW, input power, COP, r
 operating range and warranty, from the details kept on the product) is filled in under its description; it can be changed
 or cleared for that quotation, and it prints under the description.
 
+**A machine's own points, and pasting a document:** each product has *Points on a quotation* (on its edit page, the same
+list of points and headings). When the machine is put on a quotation, by the catalog list or by typing its capacity in
+*Add a heat pump by its capacity* (for example 37; several machines of one capacity are offered to choose from), those
+points are added to the quotation's points, after the standard ones and under a heading with the machine's name unless
+they start with a heading of their own; putting the same machine on twice does not add them twice. Pasting several lines
+from a document into any points list (a quotation, Settings, a product) picks out the headings: a line that ends with a
+colon, a line in capitals, a short title such as *Payment* or *Terms and Conditions* with something after it, or a bold
+line when the document's formatting came with the paste (Word, Google Docs, web pages). The other lines become points with
+their numbers and bullets taken off, and a note says how many of each; the H button on a row turns a wrong guess round.
+A quotation or the standard list can have up to 100 points and 30 headings.
+
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start
 from it). It also has a *state* (one of the Indian states and union territories) and a *city*, and the leads page can be

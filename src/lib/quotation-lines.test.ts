@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   addCatalogLine,
   applyPastedRows,
+  catalogCapacities,
   catalogLineDescription,
+  machinesByCapacity,
+  parseCapacity,
   parseCellNumber,
   parsePastedRows,
   stripEchoedFigures,
@@ -226,5 +229,49 @@ describe("applyPastedRows", () => {
     const copy = JSON.parse(JSON.stringify(rows));
     applyPastedRows(rows, 1, [{ description: "Z", quantity: "1", unitPrice: "1" }]);
     expect(rows).toEqual(copy);
+  });
+});
+
+describe("adding a heat pump by its capacity", () => {
+  const machine = (id: string, name: string, kw: number | null, spare = false): CatalogProduct => ({
+    id,
+    name,
+    modelCode: id.toUpperCase(),
+    isSparePart: spare,
+    customerPrice: 1000,
+    heatingCapacityKw: kw,
+  });
+  const catalog = [
+    machine("c33", "Commercial Heat Pump 33 kW", 33),
+    machine("p33", "Pool Heat Pump 33 kW", 33),
+    machine("c37", "Commercial Heat Pump 37 kW", 37),
+    machine("d7", "Domestic Heat Pump 7.5 kW", 7.5),
+    machine("thermostat", "Thermostat", null, true),
+    machine("fan33", "Fan motor", 33, true),
+    machine("none", "Machine with no capacity", null),
+  ];
+
+  it("reads the capacity as it is typed", () => {
+    expect(parseCapacity("37")).toBe(37);
+    expect(parseCapacity(" 37 kW ")).toBe(37);
+    expect(parseCapacity("37kw")).toBe(37);
+    expect(parseCapacity("7,5")).toBe(7.5);
+    expect(parseCapacity("7.5 KW")).toBe(7.5);
+  });
+
+  it("does not take words or a sum for a capacity", () => {
+    for (const text of ["", "  ", "abc", "0", "-5", "37 kW heat pump", "3 7", "37 kilowatt", "kW"]) expect(parseCapacity(text), text).toBeNull();
+  });
+
+  it("finds the machines with that capacity, and only machines", () => {
+    expect(machinesByCapacity(catalog, 37).map((p) => p.id)).toEqual(["c37"]);
+    expect(machinesByCapacity(catalog, 33).map((p) => p.id)).toEqual(["c33", "p33"]);
+    expect(machinesByCapacity(catalog, 7.5).map((p) => p.id)).toEqual(["d7"]);
+    expect(machinesByCapacity(catalog, 40)).toEqual([]);
+  });
+
+  it("lists the capacities the catalog has, smallest first and each once", () => {
+    expect(catalogCapacities(catalog)).toEqual([7.5, 33, 37]);
+    expect(catalogCapacities([])).toEqual([]);
   });
 });
