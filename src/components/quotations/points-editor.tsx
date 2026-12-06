@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { CircleCheck, Heading, Plus, RotateCcw, Save, Trash2, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { CircleCheck, Heading, Plus, RotateCcw, Save, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
 import { boldLinesFromHtml } from "@/lib/paste-bold";
-import { pointNumbers, pointsText, rowNames, rowsFromPastedText, type PointRow } from "@/lib/quotation-points";
+import { pointCounts, pointNumbers, pointsText, rowNames, rowsFromPastedText, type PointRow } from "@/lib/quotation-points";
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** A ready-made list the person can load into the box instead of typing one (see lib/starter-points). */
+export type SuggestedPoints = {
+  /** What the button says. */
+  label: string;
+  /** The rows it loads, built when the button is pressed (it is given that button, so that it can read the form around it as it stands then). */
+  rows: (button: HTMLElement) => PointRow[];
+  /** What the person is told once they are loaded: to read them, change what differs, and save. */
+  note: string;
+};
 
 /**
  * The points of a quotation (its terms and conditions) as a list that can be changed row by row. A row is a point, which
@@ -28,6 +38,7 @@ export function PointsEditor({
   kind = "quotation",
   title = "Points",
   onSaveStandard,
+  suggested,
 }: {
   rows: PointRow[];
   onChange: (rows: PointRow[]) => void;
@@ -46,6 +57,8 @@ export function PointsEditor({
    * the standard points, so the points typed or pasted once into a quotation are there at the start of every new one.
    */
   onSaveStandard?: (rows: PointRow[]) => Promise<{ error?: string; message?: string }>;
+  /** A ready-made list the person can start from. It is only put in the box, never saved: the person reads it, changes it and saves. */
+  suggested?: SuggestedPoints;
 }) {
   // What the last paste made of the lines, so that the person can see how they were sorted.
   const [pasteNote, setPasteNote] = useState<string | null>(null);
@@ -115,6 +128,15 @@ export function PointsEditor({
   }
   function resetToStandard() {
     if (window.confirm("Replace the points below with the standard points?")) onChange(standard.map((row) => ({ ...row })));
+  }
+  /** Puts the suggested list in the box, after asking when there is something in it, and says what to do with it. */
+  function loadSuggested(event: MouseEvent<HTMLButtonElement>) {
+    if (!suggested) return;
+    if (rows.some((row) => row.text.trim() !== "") && !window.confirm("Replace the points below with the suggested points?")) return;
+    const loaded = suggested.rows(event.currentTarget);
+    const { points, headings } = pointCounts(loaded);
+    onChange(loaded);
+    setPasteNote(`Loaded ${count(headings, "heading")} and ${count(points, "point")}. ${suggested.note}`);
   }
   /** Makes the list as it stands the company's standard points, after asking, since it replaces the ones there are. */
   async function saveAsStandard() {
@@ -213,12 +235,14 @@ export function PointsEditor({
       {rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-[var(--border)] px-4 py-3 text-sm text-slate-500">
           {kind === "standard"
-            ? "There are no standard points yet. Add the first one below, or paste the whole list from your document."
+            ? `There are no standard points yet. Add the first one below, or paste the whole list from your document${suggested ? `, or press ${suggested.label} to start from typical terms` : ""}.`
             : kind === "product"
-              ? "No points for this machine yet. Add them below, or paste them from your document."
+              ? `No points for this machine yet. Add them below, or paste them from your document${suggested ? `, or press ${suggested.label}` : ""}.`
               : isNew && standard.length === 0
                 ? onSaveStandard
-                  ? "There are no standard points yet. Add your points below, or paste your whole document into a box, then press Save these as the standard points: every new quotation will start with them."
+                  ? suggested
+                    ? `There are no standard points yet. Press ${suggested.label} to start from typical terms, or add your own points below, or paste your whole document into a box. Then press Save these as the standard points: every new quotation will start with them.`
+                    : "There are no standard points yet. Add your points below, or paste your whole document into a box, then press Save these as the standard points: every new quotation will start with them."
                   : "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, or by pressing Save these as the standard points on a quotation, and every new quotation will start with them. You can also add points here."
                 : "No points on this quotation."}
         </p>
@@ -247,6 +271,12 @@ export function PointsEditor({
           <Heading className="size-3.5" />
           Add a heading
         </button>
+        {suggested && (
+          <button type="button" onClick={loadSuggested} className="btn btn-secondary btn-sm">
+            <Sparkles className="size-3.5" />
+            {suggested.label}
+          </button>
+        )}
         {canSaveAsStandard && (
           <button type="button" onClick={saveAsStandard} disabled={saving} className="btn btn-secondary btn-sm">
             <Save className="size-3.5" />

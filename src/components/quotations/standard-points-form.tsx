@@ -6,6 +6,7 @@ import { updateStandardPoints } from "@/app/(dashboard)/settings/actions";
 import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { pointRows, pointsText, type PointRow } from "@/lib/quotation-points";
 import { PointsEditor } from "@/components/quotations/points-editor";
+import { SUGGESTED_STANDARD_POINTS } from "@/components/quotations/suggested-points";
 
 /**
  * The company's standard points under Settings: the same list as on a quotation (points and headings, each changed where
@@ -33,7 +34,7 @@ export function StandardPointsForm({ initial }: { initial: PointRow[] }) {
 
   return (
     <form method="post" onSubmit={handleSubmit} className="space-y-4">
-      <PointsEditor rows={rows} onChange={setRows} fieldName="standardPoints" kind="standard" />
+      <PointsEditor rows={rows} onChange={setRows} fieldName="standardPoints" kind="standard" suggested={SUGGESTED_STANDARD_POINTS} />
 
       {state.error && (
         <p className="form-error flex items-center gap-2" role="alert">

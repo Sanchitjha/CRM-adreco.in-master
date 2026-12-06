@@ -142,6 +142,17 @@ can also press *Save these as the standard points* on a quotation (new, or being
 every new quotation starts with, so a list typed or pasted once does not have to be typed again; other users are told where an
 administrator can do this.
 
+**Suggested points to start from:** nobody has to type a whole set of terms. Under Settings, *Standard quotation points* has a
+*Fill with suggested points* button that loads typical terms for a heat pump supplier (prices and taxes, validity, payment,
+delivery, scope of supply and site, installation and commissioning, warranty, general) into the list. A product's *Points on a
+quotation* has the same button: it fills in installation notes for that machine (electrical supply, water, where to stand it,
+how to read its performance) with the capacity, input power and COP typed on the same form. Under Settings, *Points for each
+heat pump* gives every machine that has no points of its own that set in one click (machines that have points, and spare
+parts, are left alone), and on a quotation an administrator can load the typical terms while the company has no standard points
+yet. Loading only fills the box: the points are read, changed to match the company's own terms (the payment, delivery and
+warranty periods above all) and saved, and from then on they are the company's own points, changed in the same places as any
+others. Nothing reaches a quotation until an administrator has saved it.
+
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start
 from it). It also has a *state* (one of the Indian states and union territories) and a *city*, and the leads page can be

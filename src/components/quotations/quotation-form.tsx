@@ -21,6 +21,7 @@ import { addProductPoints, pointRows, pointsText, type PointRow } from "@/lib/qu
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
 import { PointsEditor } from "@/components/quotations/points-editor";
+import { SUGGESTED_FOR_QUOTATION } from "@/components/quotations/suggested-points";
 
 type LeadOption = { id: string; customerName: string };
 type Row = QuoteRow;
@@ -538,6 +539,8 @@ export function QuotationForm({
         standard={standardPoints}
         isNew={!existing}
         onSaveStandard={canSaveStandardPoints ? saveStandardPoints : undefined}
+        // Until the company has standard points, an administrator can start from the typical terms and save them from here.
+        suggested={canSaveStandardPoints && standardPoints.length === 0 ? SUGGESTED_FOR_QUOTATION : undefined}
       />
       <p className="text-xs text-slate-500">
         Extra sheets, such as your terms and conditions sheet or the technical specification sheet of the heat pump, are

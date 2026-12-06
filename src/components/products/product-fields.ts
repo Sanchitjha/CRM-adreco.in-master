@@ -62,6 +62,6 @@ export function productFields(opts: {
     { name: "datasheetUrl", label: "Datasheet / brochure link", kind: "url", defaultValue: p?.datasheetUrl, placeholder: "https://", span: 2 },
     { name: "description", label: "Description", kind: "textarea", defaultValue: p?.description, span: 2 },
     // The points this machine brings to a quotation when it is put on one (see lib/quotation-points, addProductPoints).
-    { kind: "points", name: "quotationPoints", label: "Points on a quotation", defaultValue: p?.quotationPoints, span: 2 },
+    { kind: "points", name: "quotationPoints", label: "Points on a quotation", defaultValue: p?.quotationPoints, suggest: "machine", span: 2 },
   ];
 }
