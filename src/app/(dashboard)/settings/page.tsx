@@ -14,6 +14,7 @@ import { getAiStatus } from "@/lib/ai";
 import { logoLinkForForm } from "@/lib/logo";
 import { pointRows } from "@/lib/quotation-points";
 import { StandardPointsForm } from "@/components/quotations/standard-points-form";
+import { FillMachinePoints } from "@/components/quotations/fill-machine-points";
 import {
   addSettingOption,
   deleteSettingOption,
@@ -38,6 +39,11 @@ export default async function SettingsPage() {
       select: { id: true, name: true, email: true, whatsappNumber: true, receivesDailyUpdate: true },
       orderBy: { name: "asc" },
     }),
+  ]);
+  // How many machines have no points of their own yet (spare parts have none to give).
+  const [machineTotal, machinesWithoutPoints] = await Promise.all([
+    prisma.product.count({ where: { isSparePart: false } }),
+    prisma.product.count({ where: { isSparePart: false, OR: [{ quotationPoints: null }, { quotationPoints: "" }] } }),
   ]);
   const mailReady = isMailConfigured();
   const whatsappReady = isWhatsAppCloudConfigured();
@@ -114,6 +120,14 @@ export default async function SettingsPage() {
         icon={ListChecks}
       >
         <StandardPointsForm initial={pointRows(profile?.standardPoints)} />
+      </SectionCard>
+
+      <SectionCard
+        title="Points for each heat pump"
+        description="What is added to a quotation when a machine is put on it"
+        icon={ListChecks}
+      >
+        <FillMachinePoints total={machineTotal} without={machinesWithoutPoints} />
       </SectionCard>
 
       <SectionCard

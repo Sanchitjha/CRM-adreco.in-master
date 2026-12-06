@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/action-state";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { resolveLogo } from "@/lib/logo";
 import { pointCounts, pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
+import { starterMachinePoints } from "@/lib/starter-points";
 import { addOptionSchema, companyProfileSchema, optionIdSchema, slaSchema, standardPointsSchema } from "@/lib/validation/settings";
 
 const DENIED: ActionState = { error: "Only an administrator can change settings." };
@@ -102,6 +103,56 @@ export async function updateStandardPoints(_prev: ActionState, formData: FormDat
       rows.length === 0
         ? "The standard points were cleared. New quotations start without points."
         : `Saved ${points} standard point${points === 1 ? "" : "s"}${headingNote}. New quotations start with them.`,
+  };
+}
+
+/**
+ * Gives every machine that has no points of its own a suggested set (see lib/starter-points), built from the machine's own
+ * capacity, input power and COP. Machines that already have points, and spare parts, are left alone. The points are then
+ * the machine's own, read and changed on its product page like any others, and a quotation takes them when the machine
+ * is put on it.
+ */
+export async function fillMachinePoints(): Promise<ActionState> {
+  const user = await requireUser();
+  if (!canManage(user.role, "settings")) return DENIED;
+
+  const machines = await prisma.product.findMany({
+    where: { isSparePart: false, OR: [{ quotationPoints: null }, { quotationPoints: "" }] },
+    select: { id: true, name: true, heatingCapacityKw: true, inputPowerKw: true, cop: true },
+    orderBy: { name: "asc" },
+  });
+  if (machines.length === 0) return { message: "Every machine already has its own points. Nothing was changed." };
+
+  await prisma.$transaction(
+    machines.map((machine) =>
+      prisma.product.update({
+        where: { id: machine.id },
+        data: {
+          quotationPoints: pointsText(
+            starterMachinePoints({
+              name: machine.name,
+              heatingCapacityKw: machine.heatingCapacityKw?.toString(),
+              inputPowerKw: machine.inputPowerKw?.toString(),
+              cop: machine.cop?.toString(),
+            }),
+          ),
+        },
+      }),
+    ),
+  );
+
+  await logActivity({
+    userId: user.id,
+    action: "MACHINE_POINTS_SUGGESTED",
+    entityType: "Settings",
+    entityId: "machine-points",
+    details: { machines: machines.length },
+  });
+  revalidatePath("/settings");
+  revalidatePath("/products");
+  revalidatePath("/quotations/new");
+  return {
+    message: `Gave suggested points to ${machines.length} machine${machines.length === 1 ? "" : "s"}. Open a machine's page to read or change its points.`,
   };
 }
 

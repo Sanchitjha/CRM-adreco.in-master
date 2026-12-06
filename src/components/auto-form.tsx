@@ -5,6 +5,7 @@ import { CircleCheck, TriangleAlert } from "lucide-react";
 import { INITIAL_ACTION_STATE, type ActionState } from "@/lib/action-state";
 import { pointRows, type PointRow } from "@/lib/quotation-points";
 import { PointsEditor } from "@/components/quotations/points-editor";
+import { SUGGESTED_MACHINE_POINTS } from "@/components/quotations/suggested-points";
 
 type Base = { name: string; label: string; hint?: string; span?: 1 | 2 };
 type Option = { value: string; label: string };
@@ -39,6 +40,8 @@ export type FieldDef =
       /** A list of points and headings (see quotations/points-editor), sent as one text field, one row to a line. */
       kind: "points";
       defaultValue?: string | null;
+      /** "machine" adds a button that fills the list with suggested installation notes, using the machine's details typed on the same form. */
+      suggest?: "machine";
     })
   | (Base & { kind: "file"; accept?: string })
   | (Base & { kind: "checkbox"; defaultChecked?: boolean })
@@ -138,7 +141,15 @@ function PointsField({ field }: { field: Extract<FieldDef, { kind: "points" }> }
   const [rows, setRows] = useState<PointRow[]>(() => pointRows(field.defaultValue));
   return (
     <div>
-      <PointsEditor rows={rows} onChange={setRows} fieldName={field.name} kind="product" title={field.label} />
+      <PointsEditor
+        rows={rows}
+        onChange={setRows}
+        fieldName={field.name}
+        kind="product"
+        title={field.label}
+        // The suggestion reads the machine's details from the form this list sits in, as they are typed when it is pressed.
+        suggested={field.suggest === "machine" ? SUGGESTED_MACHINE_POINTS : undefined}
+      />
       {field.hint && <p className="mt-1 text-xs text-slate-400">{field.hint}</p>}
     </div>
   );
