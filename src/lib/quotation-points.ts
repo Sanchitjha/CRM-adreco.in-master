@@ -174,18 +174,35 @@ function isShouted(words: string): boolean {
 /** What a paste turned into, and how many of each, so that the person can be told. */
 export type PastedRows = { rows: PointRow[]; headings: number; points: number };
 
+/** The kind of mark a pasted line starts with: a number ("1.", "(2)"), a letter ("a)", "(iii)"), a bullet ("•", "-", "o") or none. */
+type MarkKind = "number" | "letter" | "bullet" | "none";
+
+function markKind(spaced: string): MarkKind {
+  if (/^\s*(?:\d{1,3}[.)]|\(\d{1,3}\))\s+/.test(spaced)) return "number";
+  if (/^\s*\(?[a-zA-Z]{1,3}\)\s+/.test(spaced)) return "letter";
+  return PASTED_MARK.test(spaced) ? "bullet" : "none";
+}
+
+/** How far in a pasted line starts: its spaces, a tab counting as four. Word and Google Docs indent the lines of a nested list this way. */
+function indentOf(raw: string): number {
+  return (/^[ \t ]*/.exec(raw)?.[0] ?? "").replace(/\t/g, "    ").length;
+}
+
 /**
  * Turns several lines pasted from a document into rows, picking out the headings so that each heading and each line does
  * not become a point. A line is a heading when it starts with "# ", ends with a colon ("Payment terms:"), is written in
  * capitals, is in bold (`bold` holds the pasted document's bold lines as pasteKey gives them, when the clipboard carried
  * them), or, when there is no bold to go by, is a short title such as "Payment" or "Terms and Conditions" with something
- * after it. Everything else is a point, with its number or bullet taken off. The person can still turn any row either way.
+ * after it, a numbered title whose lines under it are marked another way ("1. Payment Terms" with "a) 50% advance" below),
+ * or a line with more deeply indented, marked lines under it (a nested list). Everything else is a point, with its number
+ * or bullet taken off. The person can still turn any row either way.
  */
 export function rowsFromPastedText(text: string, bold?: ReadonlySet<string>): PastedRows {
-  const lines = text
+  const items = text
     .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
+    .map((raw) => ({ line: raw.trim(), indent: indentOf(raw) }))
+    .filter((item) => item.line !== "");
+  const lines = items.map((item) => item.line);
 
   // Bold is a good guide when some lines are bold and some are not; a document that is all bold, mostly bold or has none says nothing.
   const boldCount = bold ? lines.filter((line) => bold.has(pasteKey(line))).length : 0;
@@ -210,7 +227,16 @@ export function rowsFromPastedText(text: string, bold?: ReadonlySet<string>): Pa
     const colon = /:$/.test(words) && words.length <= 80;
     const inBold = boldLines !== undefined && words.length <= 80 && boldLines.has(pasteKey(line));
     const title = boldLines === undefined && !marked && i < lines.length - 1 && looksLikeTitle(words);
-    if (colon || inBold || title || isShouted(words)) {
+
+    // What follows says more about a marked line: a numbered title with differently marked lines under it, or a line with
+    // marked lines indented under it, is a heading. Only when there is no bold to go by, and never for the last line.
+    const next = boldLines === undefined ? items[i + 1] : undefined;
+    const nextKind = next ? markKind(`${next.line} `) : "none";
+    const markedTitle = next !== undefined && marked && nextKind !== markKind(spaced) && looksLikeTitle(words);
+    const parent =
+      next !== undefined && next.indent > items[i].indent && nextKind !== "none" && words.length <= 80 && !/[.,;!?]$/.test(words);
+
+    if (colon || inBold || title || markedTitle || parent || isShouted(words)) {
       rows.push({ heading: true, text: words.replace(/\s*:$/, "").trim() });
     } else {
       rows.push({ heading: false, text: words });

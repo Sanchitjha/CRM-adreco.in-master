@@ -178,16 +178,37 @@ export function parseCapacity(text: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** The capacity a name or model code states: "Commercial Heat Pump 37 kW" and "CHP-37KW" give 37, "3 kWh storage" gives nothing. */
+function capacityInText(text: string): number | null {
+  const match = /(\d+(?:[.,]\d+)?)\s*kw\b/i.exec(text);
+  if (!match) return null;
+  const value = Number(match[1].replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * A machine's capacity in kW: the figure kept on the product, and when none was filled in, the one its name or model code
+ * states. A catalog entered before the capacity box existed can then still be found by typing its capacity.
+ */
+export function machineCapacity(product: Pick<CatalogProduct, "name" | "modelCode" | "heatingCapacityKw">): number | null {
+  if (typeof product.heatingCapacityKw === "number" && product.heatingCapacityKw > 0) return product.heatingCapacityKw;
+  return capacityInText(product.name) ?? capacityInText(product.modelCode);
+}
+
 /** The machines in the catalog with this capacity in kW (spare parts have none). */
 export function machinesByCapacity(products: readonly CatalogProduct[], kw: number): CatalogProduct[] {
-  return products.filter((p) => !p.isSparePart && typeof p.heatingCapacityKw === "number" && Math.abs(p.heatingCapacityKw - kw) < 0.005);
+  return products.filter((p) => {
+    const own = p.isSparePart ? null : machineCapacity(p);
+    return own !== null && Math.abs(own - kw) < 0.005;
+  });
 }
 
 /** The capacities the catalog's machines have, smallest first and each once: [7, 12, 21, 33, 52]. */
 export function catalogCapacities(products: readonly CatalogProduct[]): number[] {
   const found = new Set<number>();
   for (const p of products) {
-    if (!p.isSparePart && typeof p.heatingCapacityKw === "number" && p.heatingCapacityKw > 0) found.add(p.heatingCapacityKw);
+    const own = p.isSparePart ? null : machineCapacity(p);
+    if (own !== null) found.add(own);
   }
   return [...found].sort((a, b) => a - b);
 }

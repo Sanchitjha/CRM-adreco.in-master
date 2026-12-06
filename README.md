@@ -132,7 +132,15 @@ from a document into any points list (a quotation, Settings, a product) picks ou
 colon, a line in capitals, a short title such as *Payment* or *Terms and Conditions* with something after it, or a bold
 line when the document's formatting came with the paste (Word, Google Docs, web pages). The other lines become points with
 their numbers and bullets taken off, and a note says how many of each; the H button on a row turns a wrong guess round.
-A quotation or the standard list can have up to 100 points and 30 headings.
+A quotation or the standard list can have up to 100 points and 30 headings. A numbered title with lines marked another way under it
+(*1. Payment Terms* with *a) 50% advance* below) and a line with indented, marked lines under it (a nested list) are taken for
+headings too.
+
+The capacity is the *Heating capacity (kW)* on the product page or, when that is empty, the kW the machine's name or model code
+states. When a machine goes on a quotation a note says whether its points were added or it has none saved yet. An administrator
+can also press *Save these as the standard points* on a quotation (new, or being changed): the points on the form become the ones
+every new quotation starts with, so a list typed or pasted once does not have to be typed again; other users are told where an
+administrator can do this.
 
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start
