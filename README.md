@@ -154,8 +154,8 @@ gives every machine that has no points of its own that set in one click (machine
 alone), and on a quotation an administrator can load the terms while the company has no standard points yet. Loading only
 fills the box: the points are read, changed if the terms have changed since, and saved, and from then on they are the
 company's own points, changed in the same places as any others. Nothing reaches a quotation until an administrator has saved
-it. The suggested points are the text of the company's document, with only slips of spelling and grammar put right; they are
-kept in `src/lib/starter-points.ts`.
+it. The suggested points are the text of the company's Terms and Conditions document word for word, one point for each of its
+paragraphs and numbered items; they are kept in `src/lib/starter-points.ts`.
 
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start

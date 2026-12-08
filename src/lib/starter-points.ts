@@ -12,10 +12,10 @@ const heading = (text: string): PointRow => ({ heading: true, text });
 const point = (text: string): PointRow => ({ heading: false, text });
 
 /**
- * The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. They follow
- * the company's Terms and Conditions document heading by heading and in its order, in its own words: a long clause is split
- * into one point for each of its sentences, and only slips of spelling and grammar are put right. Anything else about the
- * terms (the periods, the percentages, the penalty) is the company's to change and is changed in the list, not here.
+ * The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. They are the
+ * company's Terms and Conditions document as it is: its headings in its order, and under each heading its text word for
+ * word (spelling included), one point for each paragraph or numbered item of the document. Nothing is corrected, split or
+ * reworded here; a change to the terms is made in the list under Settings, not in this file.
  *
  * Every point ends with a full stop (or a bracket), so that reading the list back from pasted text never takes a point for
  * a heading (see rowsFromPastedText).
@@ -23,40 +23,37 @@ const point = (text: string): PointRow => ({ heading: false, text });
 export function starterStandardPoints(): PointRow[] {
   return [
     heading("Payment Terms"),
-    point("50% in advance by DD/cheque favouring Adreco Engineering Pvt Ltd, along with a technically and commercially clear Purchase Order."),
-    point("45% against Proforma invoice before delivery."),
-    point("5% against installation and commissioning."),
+    point(
+      "50% in advance by DD/ Cheque favouring Adreco Engineering Pvt Ltd, along with technically and commercially clear Purchase Order, 45% against Performa invoice before delivery and 5% against installation and commissioning.",
+    ),
 
-    heading("Advance Payment & Payment Delay Clause"),
+    heading("Advance Payment & Payment delay clause"),
     point("Any advance payment received will be considered as the complete agreement of all terms and conditions mentioned below."),
     point("Advance payment is non-refundable in case of order cancellation from client side."),
-    point("Payment delayed by 15 business days of the agreed timeline will incur a penalty of 0.5% per week, of the total order value."),
     point(
-      "Payment delay by the client exceeding 90 days will serve unconditional authority without any prior notification by the company herein to claim back the installed/delivered equipment without any sort of financial and legal liability.",
+      "Payment delayed by 15 business days of the agreed timeline will incur a penalty of 0.5% per week, of the total order value. Payment delay by the client exceeding 90 days will serve unconditional authority without any prior notification by the company herein to claim back the installed/delivered equipment's without any sort of financial and legal liability. In case of any dispute, the reimbursement amount (if any) remains at the company's discretion.",
     ),
-    point("In case of any dispute, the reimbursement amount (if any) remains at the company's discretion."),
 
     heading("Validity"),
     point("This quotation is valid for 30 days from the date of this proposal."),
 
     heading("Response Time"),
-    point("Normal reporting time at the site for a repair call from the customer is about 48 business hours."),
-    point("Parallel efforts will be on to resolve the issue over a telephonic conversation with a competent technical person, if available at the site."),
+    point(
+      "Normal reporting time at the site for a repair call from the customer is about 48 business hours. Parallel efforts will be on to resolve the issue over a telephonic conversation with a competent technical person. If available at the site.",
+    ),
 
     heading("Resolution Time"),
     point("Resolution time shall be majorly dependent on the nature of the problem and shall be resolved within 2-3 days depending on the problem."),
 
     heading("Delivery Terms"),
     point(
-      "The equipment would be delivered within 4-5 business weeks from the date of acceptance of your technically & commercially clear order along with the advance payment.",
+      "The equipment would be delivered within 4-5 business weeks from the date of acceptance of your technically & commercially clear order along with the advance payment. Delivery duration is subject of ready Stock availability or any delay due to unknown situation like Pandemic, Floods etc.",
     ),
-    point("Delivery duration is subject to ready stock availability or any delay due to unknown situation like Pandemic, Floods etc."),
 
     heading("Force Majeure"),
     point(
-      "Adreco Engineering Pvt Ltd shall take all necessary steps to ensure prompt delivery, installation, commissioning, and maintenance of the infrastructure as mutually agreed upon.",
+      "Adreco Engineering Pvt Ltd., shall take all necessary steps to ensure prompt delivery, installation, commissioning, and maintenance of the infrastructure as mutually agreed upon. However, Adreco Engineering Pvt Ltd, adheres no responsibility for any delays due to natural calamities/disorders like floods, riots etc.",
     ),
-    point("However, Adreco Engineering Pvt Ltd accepts no responsibility for any delays due to natural calamities/disorders like floods, riots etc."),
 
     heading("Legal Jurisdiction"),
     point(
@@ -71,16 +68,15 @@ export function starterStandardPoints(): PointRow[] {
 
     heading("Water Hardness"),
     point(
-      "It is the responsibility of the client to provide softened water to the equipment, failing which the company will not be held responsible for scaling and corrosion of the tanks and heat pumps.",
+      "It is the responsibility of the client to provide softened water to the equipment, failed to which the company will not be held responsible for scaling and corrosion of the tanks and heat pumps. The durability of the units will reduce due to hard water. The permissible hardness is less than 300 ppm.",
     ),
-    point("The durability of the units will reduce due to hard water. The permissible hardness is less than 300 ppm."),
 
     heading("T&C Acceptance Clause"),
     point("Any payment received from the client in response to the final proposal shall hereafter be considered as a legal acceptance of all the above Terms and Conditions."),
 
     heading("Installation, Testing and Commissioning Visit"),
     point(
-      "Our team will visit the site only twice for installation, testing and commissioning. In case of any additional visit required, the client will have to pay the expense for the same.",
+      "Our team will visit the site only twice for installation, testing and commissioning, in case of any additional visit required, client will have to pay the expanse for the same.",
     ),
 
     heading("Scope of work for the Client"),

@@ -68,7 +68,7 @@ describe("the suggested standard points follow the company's Terms and Condition
   it("have its 13 terms and two scopes of work as headings, in its order", () => {
     expect(rows.filter((row) => row.heading).map((row) => row.text)).toEqual([
       "Payment Terms",
-      "Advance Payment & Payment Delay Clause",
+      "Advance Payment & Payment delay clause",
       "Validity",
       "Response Time",
       "Resolution Time",
@@ -85,18 +85,40 @@ describe("the suggested standard points follow the company's Terms and Condition
     ]);
   });
 
-  it("split the payment into 50% with the order, 45% before delivery and 5% after commissioning", () => {
-    expect(sections.find((s) => s.heading === "Payment Terms")?.points).toEqual([
-      expect.stringMatching(/^50% in advance by DD\/cheque favouring Adreco Engineering Pvt Ltd/),
-      expect.stringMatching(/^45% against Proforma invoice before delivery/),
-      expect.stringMatching(/^5% against installation and commissioning/),
+  it("keep one point for each paragraph or numbered item of the document, nothing split or merged", () => {
+    expect(sections.map((s) => [s.heading, s.points.length])).toEqual([
+      ["Payment Terms", 1],
+      ["Advance Payment & Payment delay clause", 3],
+      ["Validity", 1],
+      ["Response Time", 1],
+      ["Resolution Time", 1],
+      ["Delivery Terms", 1],
+      ["Force Majeure", 1],
+      ["Legal Jurisdiction", 1],
+      ["Warranty Terms", 1],
+      ["AMC Terms", 1],
+      ["Water Hardness", 1],
+      ["T&C Acceptance Clause", 1],
+      ["Installation, Testing and Commissioning Visit", 1],
+      ["Scope of work for the Client", 5],
+      ["Our Scope of work", 3],
     ]);
   });
 
+  it("take the document's wording as it is, without corrections of its own", () => {
+    // Spot checks of words the document has and a copy editor would change: the list follows the document, not the editor.
+    const text = pointsText(rows);
+    expect(text).toContain("DD/ Cheque favouring Adreco Engineering Pvt Ltd, along with technically and commercially clear Purchase Order");
+    expect(text).toContain("45% against Performa invoice before delivery and 5% against installation and commissioning.");
+    expect(text).toContain("Adreco Engineering Pvt Ltd, adheres no responsibility for any delays");
+    expect(text).toContain("client will have to pay the expanse for the same.");
+  });
+
   it("keep the figures of the document", () => {
-    expect(section("Advance Payment & Payment Delay Clause")).toMatch(/non-refundable/);
-    expect(section("Advance Payment & Payment Delay Clause")).toMatch(/15 business days .* 0\.5% per week, of the total order value/);
-    expect(section("Advance Payment & Payment Delay Clause")).toMatch(/exceeding 90 days/);
+    expect(section("Payment Terms")).toMatch(/50% in advance .* 45% against .* 5% against installation and commissioning/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/non-refundable/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/15 business days .* 0\.5% per week, of the total order value/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/exceeding 90 days/);
     expect(section("Validity")).toMatch(/valid for 30 days from the date of this proposal/);
     expect(section("Response Time")).toMatch(/48 business hours/);
     expect(section("Resolution Time")).toMatch(/within 2-3 days/);
