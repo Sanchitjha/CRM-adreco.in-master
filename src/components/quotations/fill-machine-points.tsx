@@ -25,9 +25,10 @@ export function FillMachinePoints({ total, without }: { total: number; without: 
             {without === 1 ? "it" : "them"}.
           </p>
           <p>
-            This gives {without === 1 ? "that machine" : "each of those machines"} a suggested set: notes on the electrical supply, the water,
-            the place to stand it and how to read its performance, with the machine&rsquo;s own capacity, input power and COP put in. A
-            machine that already has points is not touched, and the points of any machine can be changed on its page afterwards.
+            This gives {without === 1 ? "that machine" : "each of those machines"} a suggested set: a note on the load its electrical supply
+            is sized for and one on how to read its performance, with the machine&rsquo;s own input power, capacity and COP put in. What the
+            client provides at the site is in the standard points above. A machine that already has points is not touched, and the points
+            of any machine can be changed on its page afterwards.
           </p>
           <form
             action={formAction}

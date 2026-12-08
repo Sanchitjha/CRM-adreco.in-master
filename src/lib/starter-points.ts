@@ -1,55 +1,101 @@
 import type { PointRow } from "@/lib/quotation-points";
 
 /**
- * Ready-made quotation points to start from, so that nobody has to type a whole set of terms: the terms most heat pump
- * suppliers put on a quotation, and, for each machine, the site requirements that come with it. They are only a starting
- * point. Nothing here is saved or put on a quotation by itself: an administrator loads them into the list, reads them,
- * changes what differs from the company's own terms (the payment, delivery and warranty periods above all) and saves.
- * After that they are the company's own points, changed in the same places as any others.
+ * Ready-made quotation points to start from, so that nobody has to type a whole set of terms: Adreco's standard Terms and
+ * Conditions document (its 13 terms, the scope of work for the client and Adreco's own scope of work), and, for each
+ * machine, the notes that belong to that machine alone. Nothing here is saved or put on a quotation by itself: an
+ * administrator loads them into the list, reads them and saves. After that they are the company's own points, changed in
+ * the same places as any others.
  */
 
 const heading = (text: string): PointRow => ({ heading: true, text });
 const point = (text: string): PointRow => ({ heading: false, text });
 
-/** The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. */
+/**
+ * The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. They follow
+ * the company's Terms and Conditions document heading by heading and in its order, in its own words: a long clause is split
+ * into one point for each of its sentences, and only slips of spelling and grammar are put right. Anything else about the
+ * terms (the periods, the percentages, the penalty) is the company's to change and is changed in the list, not here.
+ *
+ * Every point ends with a full stop (or a bracket), so that reading the list back from pasted text never takes a point for
+ * a heading (see rowsFromPastedText).
+ */
 export function starterStandardPoints(): PointRow[] {
   return [
-    heading("Prices and taxes"),
-    point("Prices are ex-works and exclusive of GST, which is charged extra as applicable on the date of invoice."),
-    point("Transport, loading, unloading and transit insurance are extra unless a transport charge is shown on this quotation."),
-    point("Prices are for the items and quantities listed here; a change in quantity or specification will be quoted again."),
+    heading("Payment Terms"),
+    point("50% in advance by DD/cheque favouring Adreco Engineering Pvt Ltd, along with a technically and commercially clear Purchase Order."),
+    point("45% against Proforma invoice before delivery."),
+    point("5% against installation and commissioning."),
+
+    heading("Advance Payment & Payment Delay Clause"),
+    point("Any advance payment received will be considered as the complete agreement of all terms and conditions mentioned below."),
+    point("Advance payment is non-refundable in case of order cancellation from client side."),
+    point("Payment delayed by 15 business days of the agreed timeline will incur a penalty of 0.5% per week, of the total order value."),
+    point(
+      "Payment delay by the client exceeding 90 days will serve unconditional authority without any prior notification by the company herein to claim back the installed/delivered equipment without any sort of financial and legal liability.",
+    ),
+    point("In case of any dispute, the reimbursement amount (if any) remains at the company's discretion."),
+
     heading("Validity"),
-    point("This quotation is valid until the validity date shown on it; after that, prices and availability are to be confirmed."),
-    heading("Payment"),
-    point("50% advance with the purchase order."),
-    point("50% balance against the proforma invoice, before dispatch."),
-    point("Payment is by RTGS, NEFT or cheque in favour of the company."),
-    heading("Delivery"),
-    point("Delivery within 4 to 6 weeks from the later of the confirmed purchase order and the advance payment."),
-    point("Delivery is ex-works; the dates are an estimate and can move for reasons beyond the company's control."),
-    heading("Scope of supply and site"),
+    point("This quotation is valid for 30 days from the date of this proposal."),
+
+    heading("Response Time"),
+    point("Normal reporting time at the site for a repair call from the customer is about 48 business hours."),
+    point("Parallel efforts will be on to resolve the issue over a telephonic conversation with a competent technical person, if available at the site."),
+
+    heading("Resolution Time"),
+    point("Resolution time shall be majorly dependent on the nature of the problem and shall be resolved within 2-3 days depending on the problem."),
+
+    heading("Delivery Terms"),
     point(
-      "The supply is limited to the items listed in this quotation. Any work or item not listed, such as civil work, platform, hot water storage tank, piping, valves, insulation, electrical panel and cabling, is in the customer's scope.",
+      "The equipment would be delivered within 4-5 business weeks from the date of acceptance of your technically & commercially clear order along with the advance payment.",
     ),
+    point("Delivery duration is subject to ready stock availability or any delay due to unknown situation like Pandemic, Floods etc."),
+
+    heading("Force Majeure"),
     point(
-      "The customer keeps the site ready before the engineers arrive, with access and a safe place to work. A repeat visit caused by a site that is not ready is charged extra.",
+      "Adreco Engineering Pvt Ltd shall take all necessary steps to ensure prompt delivery, installation, commissioning, and maintenance of the infrastructure as mutually agreed upon.",
     ),
-    heading("Installation and commissioning"),
-    point("Installation and commissioning, where they are included in this quotation, are done by the company's engineers."),
-    point("Commissioning includes a test run and handing over the machine with a short operator briefing."),
-    heading("Warranty"),
+    point("However, Adreco Engineering Pvt Ltd accepts no responsibility for any delays due to natural calamities/disorders like floods, riots etc."),
+
+    heading("Legal Jurisdiction"),
     point(
-      "The warranty period is as stated for each machine; where none is stated it is 12 months from the date of commissioning, or 18 months from the date of dispatch, whichever ends first.",
+      "Both the parties shall submit their entire dispute arising out of or in connection with this proposal/agreement to the exclusive jurisdiction of the Court of Chandigarh only.",
     ),
-    point("The warranty covers manufacturing defects in the parts supplied by the company, which are repaired or replaced at the company's choice."),
+
+    heading("Warranty Terms"),
+    point("Two-year warranty against any manufacturing defects only from the date of delivery of Heat pump."),
+
+    heading("AMC Terms"),
+    point("AMC is agreed only upon mutual agreement after the commissioning of the heat pumps."),
+
+    heading("Water Hardness"),
     point(
-      "It does not cover damage from misuse, an unstable or wrong power supply, poor water quality or scaling, repair by anyone else, damage in transport after delivery, or natural calamities.",
+      "It is the responsibility of the client to provide softened water to the equipment, failing which the company will not be held responsible for scaling and corrosion of the tanks and heat pumps.",
     ),
-    heading("General"),
-    point("An order cannot be cancelled or changed after it is confirmed without the company's written agreement."),
-    point("The goods remain the property of the company until the full payment is received."),
-    point("The company is not liable for delay or failure caused by events beyond its control."),
-    point("Any dispute is subject to the jurisdiction of the courts at the company's registered office."),
+    point("The durability of the units will reduce due to hard water. The permissible hardness is less than 300 ppm."),
+
+    heading("T&C Acceptance Clause"),
+    point("Any payment received from the client in response to the final proposal shall hereafter be considered as a legal acceptance of all the above Terms and Conditions."),
+
+    heading("Installation, Testing and Commissioning Visit"),
+    point(
+      "Our team will visit the site only twice for installation, testing and commissioning. In case of any additional visit required, the client will have to pay the expense for the same.",
+    ),
+
+    heading("Scope of work for the Client"),
+    point(
+      "Feed water supply and hot water outlet with suitable NRV to and from the storage tank. In case of Non-Pressurised Tank, plumbing work for air release from the tank.",
+    ),
+    point("Suitable pedestal construction as suggested by our engineer."),
+    point("Electrical input cable with suitable MCB & Contactor or Electrical control panel within 2.5 to 5 meters of system."),
+    point("Softened water to the tank (if the hardness is more than 300 ppm)."),
+    point("Crane operation for Unloading, Shifting, Positioning of tank and heat pumps on the pedestal."),
+
+    heading("Our Scope of work"),
+    point("Supply, installation and commissioning of the above-mentioned materials at site, maintenance for one year from the date of delivery of the materials."),
+    point("Plumbing between the storage tank, heat pumps with insulation alone. In case of Swimming Pool: Between Filtration Unit and Heat Pump alone."),
+    point("Electrical connection within 5 meters of Hot Water System."),
   ];
 }
 
@@ -69,10 +115,12 @@ function figure(value: unknown): string | null {
 }
 
 /**
- * The points a machine brings to a quotation when nobody has written its own: what the customer has to provide for it
- * (power, water, a place to stand it) and how to read its performance figures. It starts with a heading that names the
- * machine, so that several machines on one quotation each keep their own block. The machine's own figures are put in
- * where they are known and left out where they are not, and nothing is claimed that the product's details do not say.
+ * The points a machine brings to a quotation when nobody has written its own: only what belongs to that machine, which is
+ * the load its electrical supply is sized for and how to read its performance figures. What the customer provides at the
+ * site (water, pedestal, electrical feed, crane) is the client's scope of work in the standard points, so it is not said
+ * again here in other words. The list starts with a heading that names the machine, so that several machines on one
+ * quotation each keep their own block. The machine's own figures are put in where they are known and left out where they
+ * are not, and nothing is claimed that the product's details do not say.
  */
 export function starterMachinePoints(machine: StarterMachine): PointRow[] {
   const name = (machine.name ?? "").trim() || "Heat pump";
@@ -81,8 +129,8 @@ export function starterMachinePoints(machine: StarterMachine): PointRow[] {
   const cop = figure(machine.cop);
 
   const electrical = power
-    ? `Electrical supply: the customer provides a stable power supply with a dedicated breaker and earthing up to the machine. Its rated input power is ${power} kW; the cable and breaker are sized as per the machine's nameplate and the local code.`
-    : "Electrical supply: the customer provides a stable power supply with a dedicated breaker and earthing up to the machine; the cable and breaker are sized as per the machine's nameplate and the local code.";
+    ? `Electrical: the machine's rated input power is ${power} kW, so the input cable, MCB and contactor are to be sized for that load, as per the machine's nameplate and the local code.`
+    : "Electrical: the input cable, MCB and contactor are to be sized as per the machine's nameplate and the local code.";
 
   const figures = [capacity ? `${capacity} kW heating capacity` : null, cop ? `COP ${cop}` : null].filter((part): part is string => part !== null);
   const performance =
@@ -93,11 +141,6 @@ export function starterMachinePoints(machine: StarterMachine): PointRow[] {
   return [
     heading(`${name}: installation notes`),
     point(electrical),
-    point("Water: clean, treated or soft water is to be used; hard or untreated water scales the heat exchanger."),
-    point("Water: the customer provides the water inlet, outlet and drain points at the machine's location."),
-    point(
-      "Location: the machine stands outdoors or in a well-ventilated space, with free air flow around it and clear access for service, on a level platform that can carry its weight, provided by the customer.",
-    ),
     point(performance),
   ];
 }
