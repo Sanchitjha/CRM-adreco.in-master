@@ -539,7 +539,7 @@ export function QuotationForm({
         standard={standardPoints}
         isNew={!existing}
         onSaveStandard={canSaveStandardPoints ? saveStandardPoints : undefined}
-        // Until the company has standard points, an administrator can start from the typical terms and save them from here.
+        // Until the company has standard points, an administrator can start from Adreco's standard terms and save them from here.
         suggested={canSaveStandardPoints && standardPoints.length === 0 ? SUGGESTED_FOR_QUOTATION : undefined}
       />
       <p className="text-xs text-slate-500">

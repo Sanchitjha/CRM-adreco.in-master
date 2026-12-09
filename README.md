@@ -143,15 +143,19 @@ every new quotation starts with, so a list typed or pasted once does not have to
 administrator can do this.
 
 **Suggested points to start from:** nobody has to type a whole set of terms. Under Settings, *Standard quotation points* has a
-*Fill with suggested points* button that loads typical terms for a heat pump supplier (prices and taxes, validity, payment,
-delivery, scope of supply and site, installation and commissioning, warranty, general) into the list. A product's *Points on a
-quotation* has the same button: it fills in installation notes for that machine (electrical supply, water, where to stand it,
-how to read its performance) with the capacity, input power and COP typed on the same form. Under Settings, *Points for each
-heat pump* gives every machine that has no points of its own that set in one click (machines that have points, and spare
-parts, are left alone), and on a quotation an administrator can load the typical terms while the company has no standard points
-yet. Loading only fills the box: the points are read, changed to match the company's own terms (the payment, delivery and
-warranty periods above all) and saved, and from then on they are the company's own points, changed in the same places as any
-others. Nothing reaches a quotation until an administrator has saved it.
+*Fill with suggested points* button that loads Adreco's standard Terms and Conditions into the list, heading by heading as in
+the company's document: payment terms, advance payment and payment delay, validity, response time, resolution time, delivery
+terms, force majeure, legal jurisdiction, warranty terms, AMC terms, water hardness, the T&C acceptance clause, the
+installation, testing and commissioning visit, then the scope of work for the client and Adreco's own scope of work. A
+product's *Points on a quotation* has the same button: it fills in the notes that belong to that machine alone (the load its
+electrical supply is sized for, and how to read its performance) with the capacity, input power and COP typed on the same
+form; what the client provides at the site is already in the standard points. Under Settings, *Points for each heat pump*
+gives every machine that has no points of its own that set in one click (machines that have points, and spare parts, are left
+alone), and on a quotation an administrator can load the terms while the company has no standard points yet. Loading only
+fills the box: the points are read, changed if the terms have changed since, and saved, and from then on they are the
+company's own points, changed in the same places as any others. Nothing reaches a quotation until an administrator has saved
+it. The suggested points are the text of the company's Terms and Conditions document word for word, one point for each of its
+paragraphs and numbered items; they are kept in `src/lib/starter-points.ts`.
 
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start

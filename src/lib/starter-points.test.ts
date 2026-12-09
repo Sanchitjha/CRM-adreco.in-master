@@ -6,6 +6,7 @@ import {
   MAX_POINT_LENGTH,
   pointCounts,
   pointRows,
+  pointSections,
   pointsProblem,
   pointsText,
   rowsFromPastedText,
@@ -52,12 +53,116 @@ describe("the suggested standard points", () => {
   });
 });
 
+// The company's own Terms and Conditions document (Adreco Engineering Pvt Ltd): 13 numbered terms, then the scope of
+// work for the client and Adreco's own scope of work. The suggested points follow it heading by heading, so a change to
+// the list that no longer matches the document is caught here.
+describe("the suggested standard points follow the company's Terms and Conditions document", () => {
+  const rows = starterStandardPoints();
+  const sections = pointSections(rows);
+  const section = (title: string) => {
+    const found = sections.find((s) => s.heading === title);
+    if (!found) throw new Error(`No heading "${title}"`);
+    return found.points.join(" ");
+  };
+
+  it("have its 13 terms and two scopes of work as headings, in its order", () => {
+    expect(rows.filter((row) => row.heading).map((row) => row.text)).toEqual([
+      "Payment Terms",
+      "Advance Payment & Payment delay clause",
+      "Validity",
+      "Response Time",
+      "Resolution Time",
+      "Delivery Terms",
+      "Force Majeure",
+      "Legal Jurisdiction",
+      "Warranty Terms",
+      "AMC Terms",
+      "Water Hardness",
+      "T&C Acceptance Clause",
+      "Installation, Testing and Commissioning Visit",
+      "Scope of work for the Client",
+      "Our Scope of work",
+    ]);
+  });
+
+  it("keep one point for each paragraph or numbered item of the document, nothing split or merged", () => {
+    expect(sections.map((s) => [s.heading, s.points.length])).toEqual([
+      ["Payment Terms", 1],
+      ["Advance Payment & Payment delay clause", 3],
+      ["Validity", 1],
+      ["Response Time", 1],
+      ["Resolution Time", 1],
+      ["Delivery Terms", 1],
+      ["Force Majeure", 1],
+      ["Legal Jurisdiction", 1],
+      ["Warranty Terms", 1],
+      ["AMC Terms", 1],
+      ["Water Hardness", 1],
+      ["T&C Acceptance Clause", 1],
+      ["Installation, Testing and Commissioning Visit", 1],
+      ["Scope of work for the Client", 5],
+      ["Our Scope of work", 3],
+    ]);
+  });
+
+  it("take the document's wording as it is, without corrections of its own", () => {
+    // Spot checks of words the document has and a copy editor would change: the list follows the document, not the editor.
+    const text = pointsText(rows);
+    expect(text).toContain("DD/ Cheque favouring Adreco Engineering Pvt Ltd, along with technically and commercially clear Purchase Order");
+    expect(text).toContain("45% against Performa invoice before delivery and 5% against installation and commissioning.");
+    expect(text).toContain("Adreco Engineering Pvt Ltd, adheres no responsibility for any delays");
+    expect(text).toContain("client will have to pay the expanse for the same.");
+  });
+
+  it("keep the figures of the document", () => {
+    expect(section("Payment Terms")).toMatch(/50% in advance .* 45% against .* 5% against installation and commissioning/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/non-refundable/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/15 business days .* 0\.5% per week, of the total order value/);
+    expect(section("Advance Payment & Payment delay clause")).toMatch(/exceeding 90 days/);
+    expect(section("Validity")).toMatch(/valid for 30 days from the date of this proposal/);
+    expect(section("Response Time")).toMatch(/48 business hours/);
+    expect(section("Resolution Time")).toMatch(/within 2-3 days/);
+    expect(section("Delivery Terms")).toMatch(/within 4-5 business weeks/);
+    expect(section("Legal Jurisdiction")).toMatch(/exclusive jurisdiction of the Court of Chandigarh only/);
+    expect(section("Warranty Terms")).toMatch(/Two-year warranty .* from the date of delivery of Heat pump/);
+    expect(section("AMC Terms")).toMatch(/only upon mutual agreement after the commissioning/);
+    expect(section("Water Hardness")).toMatch(/less than 300 ppm/);
+    expect(section("Installation, Testing and Commissioning Visit")).toMatch(/only twice/);
+  });
+
+  it("list the client's five items and Adreco's three, as the document numbers them", () => {
+    const client = sections.find((s) => s.heading === "Scope of work for the Client")?.points ?? [];
+    const ours = sections.find((s) => s.heading === "Our Scope of work")?.points ?? [];
+    expect(client).toHaveLength(5);
+    expect(ours).toHaveLength(3);
+    expect(client[0]).toMatch(/NRV .* Non-Pressurised Tank/);
+    expect(client[1]).toMatch(/pedestal/);
+    expect(client[2]).toMatch(/within 2\.5 to 5 meters of system/);
+    expect(client[3]).toMatch(/Softened water .* 300 ppm/);
+    expect(client[4]).toMatch(/Crane operation/);
+    expect(ours[0]).toMatch(/maintenance for one year from the date of delivery/);
+    expect(ours[1]).toMatch(/Swimming Pool/);
+    expect(ours[2]).toMatch(/within 5 meters of Hot Water System/);
+  });
+
+  it("have each point end in a full stop or a bracket, so that none is taken for a heading when read back", () => {
+    for (const row of rows.filter((r) => !r.heading)) expect(row.text, row.text).toMatch(/[.)]$/);
+  });
+});
+
 describe("the suggested points of a machine", () => {
   it("start with a heading that names the machine, so that two machines on one quotation keep their own block", () => {
     const rows = starterMachinePoints({ name: "Commercial Heat Pump 37 kW" });
     expect(rows[0]).toEqual({ heading: true, text: "Commercial Heat Pump 37 kW: installation notes" });
     expect(rows.slice(1).every((row) => !row.heading)).toBe(true);
     expect(pointsProblem(rows)).toBeNull();
+  });
+
+  it("carry only what belongs to the machine, not the client's scope of work that the standard points already state", () => {
+    const text = pointsText(starterMachinePoints({ name: "EVI 37", heatingCapacityKw: 37, inputPowerKw: 8.3, cop: 4.5 }));
+    // (The performance note mentions the water's temperature; what must not come back is a second wording of the client's duties.)
+    expect(text).not.toMatch(/pedestal|platform|drain|outdoors|inlet|outlet|crane|softened|hard water|customer provides/i);
+    expect(pointCounts(starterMachinePoints({ name: "EVI 37" })).points).toBe(2);
   });
 
   it("put the machine's own figures in where they are known", () => {

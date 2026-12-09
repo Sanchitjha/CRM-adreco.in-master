@@ -235,13 +235,13 @@ export function PointsEditor({
       {rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-[var(--border)] px-4 py-3 text-sm text-slate-500">
           {kind === "standard"
-            ? `There are no standard points yet. Add the first one below, or paste the whole list from your document${suggested ? `, or press ${suggested.label} to start from typical terms` : ""}.`
+            ? `There are no standard points yet. Add the first one below, or paste the whole list from your document${suggested ? `, or press ${suggested.label} to start from Adreco's standard terms` : ""}.`
             : kind === "product"
               ? `No points for this machine yet. Add them below, or paste them from your document${suggested ? `, or press ${suggested.label}` : ""}.`
               : isNew && standard.length === 0
                 ? onSaveStandard
                   ? suggested
-                    ? `There are no standard points yet. Press ${suggested.label} to start from typical terms, or add your own points below, or paste your whole document into a box. Then press Save these as the standard points: every new quotation will start with them.`
+                    ? `There are no standard points yet. Press ${suggested.label} to start from Adreco's standard terms, or add your own points below, or paste your whole document into a box. Then press Save these as the standard points: every new quotation will start with them.`
                     : "There are no standard points yet. Add your points below, or paste your whole document into a box, then press Save these as the standard points: every new quotation will start with them."
                   : "There are no standard points yet. An administrator can add them under Settings, Standard quotation points, or by pressing Save these as the standard points on a quotation, and every new quotation will start with them. You can also add points here."
                 : "No points on this quotation."}
