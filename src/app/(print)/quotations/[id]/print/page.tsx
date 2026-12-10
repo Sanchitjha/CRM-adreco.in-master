@@ -140,7 +140,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
         <table className="w-full min-w-[30rem] border-collapse text-sm print:min-w-0">
           <thead>
             <tr className="border-y border-slate-300 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-600 print:bg-transparent">
-              <th className="w-10 px-2 py-2">#</th>
+              <th className="w-16 whitespace-nowrap px-2 py-2">Sl No.</th>
               <th className="px-2 py-2">Description</th>
               <th className="w-16 px-2 py-2 text-right">Qty</th>
               <th className="w-28 px-2 py-2 text-right">Unit price</th>

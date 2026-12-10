@@ -1,11 +1,11 @@
 import type { PointRow } from "@/lib/quotation-points";
 
 /**
- * Ready-made quotation points to start from, so that nobody has to type a whole set of terms: Adreco's standard Terms and
- * Conditions document (its 13 terms, the scope of work for the client and Adreco's own scope of work), and, for each
- * machine, the notes that belong to that machine alone. Nothing here is saved or put on a quotation by itself: an
- * administrator loads them into the list, reads them and saves. After that they are the company's own points, changed in
- * the same places as any others.
+ * Ready-made quotation points to start from, so that nobody has to type a whole set of terms: the Note that closes the
+ * company's own quotations, Adreco's standard Terms and Conditions document (its 13 terms, the scope of work for the
+ * client and Adreco's own scope of work), and, for each machine, the notes that belong to that machine alone. Nothing here
+ * is saved or put on a quotation by itself: an administrator loads them into the list, reads them and saves. After that
+ * they are the company's own points, changed in the same places as any others.
  */
 
 const heading = (text: string): PointRow => ({ heading: true, text });
@@ -14,14 +14,27 @@ const point = (text: string): PointRow => ({ heading: false, text });
 /**
  * The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. They are the
  * company's Terms and Conditions document as it is: its headings in its order, and under each heading its text word for
- * word (spelling included), one point for each paragraph or numbered item of the document. Nothing is corrected, split or
- * reworded here; a change to the terms is made in the list under Settings, not in this file.
+ * word (spelling included), one point for each paragraph or numbered item of the document. Nothing is split or reworded
+ * here, and the document's own mistakes of spelling are kept ("Performa", "expanse", "adheres no responsibility"); the one
+ * word that is put right is "Contactor" in the scope of work for the client, where the document has "Contractor" next to
+ * an MCB. A change to the terms is made in the list under Settings, not in this file.
+ *
+ * Before the document comes the Note that the company's quotations carry under their list of items: the five lines about
+ * what the client takes care of, in the words of the quotation for a space heating system (the other demo quotation says
+ * the same in a few more words, naming the tank).
  *
  * Every point ends with a full stop (or a bracket), so that reading the list back from pasted text never takes a point for
  * a heading (see rowsFromPastedText).
  */
 export function starterStandardPoints(): PointRow[] {
   return [
+    heading("Note"),
+    point("Unloading, Shifting and Placement of above system is at client scope and not added in above commercials."),
+    point("Transportation charges have to be paid by client at actuals."),
+    point("Any Civil work required is under client scope."),
+    point("Building Plumbing Line for FCU's is under client scope."),
+    point("Accommodation and Food for installation engineers has to be provided by Client."),
+
     heading("Payment Terms"),
     point(
       "50% in advance by DD/ Cheque favouring Adreco Engineering Pvt Ltd, along with technically and commercially clear Purchase Order, 45% against Performa invoice before delivery and 5% against installation and commissioning.",

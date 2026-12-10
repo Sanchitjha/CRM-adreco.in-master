@@ -2,8 +2,10 @@ import { pointRows, pointSections } from "@/lib/quotation-points";
 
 /**
  * The points of a quotation as a numbered list. A heading, such as Payment, is not a point: it is printed in bold without a
- * number, and the points under it are numbered from 1 again. A single point with no heading, such as an older quotation's
- * one paragraph of terms, is shown as it is. Used on the quotation page and on the printed copy.
+ * number, and the points under it are numbered from 1 again, except that a heading with a single point under it shows the
+ * point as a plain paragraph, as a document does ("Validity", then its sentence), since a lone "1." says nothing. A single
+ * point with no heading, such as an older quotation's one paragraph of terms, is shown as it is. Used on the quotation page
+ * and on the printed copy.
  */
 export function PointsList({ text, className = "" }: { text: string | null | undefined; className?: string }) {
   const rows = pointRows(text);
@@ -27,14 +29,18 @@ export function PointsList({ text, className = "" }: { text: string | null | und
       {pointSections(rows).map((section, i) => (
         <div key={i} className={i > 0 ? "mt-2.5" : ""}>
           {section.heading && <h3 className="break-after-avoid font-semibold text-slate-900">{section.heading}</h3>}
-          {section.points.length > 0 && (
-            <ol className={`list-decimal space-y-0.5 pl-5 ${section.heading ? "mt-0.5" : ""}`}>
-              {section.points.map((point, j) => (
-                <li key={j} className="break-inside-avoid">
-                  {point}
-                </li>
-              ))}
-            </ol>
+          {section.heading && section.points.length === 1 ? (
+            <p className="mt-0.5 break-inside-avoid">{section.points[0]}</p>
+          ) : (
+            section.points.length > 0 && (
+              <ol className={`list-decimal space-y-0.5 pl-5 ${section.heading ? "mt-0.5" : ""}`}>
+                {section.points.map((point, j) => (
+                  <li key={j} className="break-inside-avoid">
+                    {point}
+                  </li>
+                ))}
+              </ol>
+            )
           )}
         </div>
       ))}

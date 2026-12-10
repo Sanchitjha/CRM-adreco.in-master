@@ -53,11 +53,33 @@ describe("the suggested standard points", () => {
   });
 });
 
-// The company's own Terms and Conditions document (Adreco Engineering Pvt Ltd): 13 numbered terms, then the scope of
-// work for the client and Adreco's own scope of work. The suggested points follow it heading by heading, so a change to
-// the list that no longer matches the document is caught here.
-describe("the suggested standard points follow the company's Terms and Conditions document", () => {
+// The Note under the list of items in the company's own quotations (the two demo quotations the client sent carry the
+// same five lines; these are the words of the one for a space heating system).
+describe("the suggested standard points start with the Note of the company's quotations", () => {
   const rows = starterStandardPoints();
+
+  it("have it first, as a heading with its five lines under it, and the terms after it", () => {
+    expect(rows.slice(0, 6)).toEqual([
+      { heading: true, text: "Note" },
+      { heading: false, text: "Unloading, Shifting and Placement of above system is at client scope and not added in above commercials." },
+      { heading: false, text: "Transportation charges have to be paid by client at actuals." },
+      { heading: false, text: "Any Civil work required is under client scope." },
+      { heading: false, text: "Building Plumbing Line for FCU's is under client scope." },
+      { heading: false, text: "Accommodation and Food for installation engineers has to be provided by Client." },
+    ]);
+    expect(rows[6]).toEqual({ heading: true, text: "Payment Terms" });
+  });
+
+  it("make 16 headings and 28 points in all", () => {
+    expect(pointCounts(rows)).toEqual({ headings: 16, points: 28 });
+  });
+});
+
+// The company's own Terms and Conditions document (Adreco Engineering Pvt Ltd): 13 numbered terms, then the scope of
+// work for the client and Adreco's own scope of work. The suggested points follow it heading by heading (after the Note),
+// so a change to the list that no longer matches the document is caught here.
+describe("the suggested standard points follow the company's Terms and Conditions document", () => {
+  const rows = starterStandardPoints().slice(6);
   const sections = pointSections(rows);
   const section = (title: string) => {
     const found = sections.find((s) => s.heading === title);

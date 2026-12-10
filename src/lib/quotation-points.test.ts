@@ -352,6 +352,126 @@ describe("rowsFromPastedText", () => {
     });
   });
 
+  describe("a document with longer titles, numbers run into the words, and lines cut at the edge of the page", () => {
+    it("leaves out a row of dots between two parts of a page and a page number on its own, but not a line with words or figures", () => {
+      expect(
+        rowsFromPastedText(
+          "1. Payment Terms\n50% in advance with the order.\n………………………………\n2\n2. Validity\nThis quotation is valid for 30 days.\n- - -\n12 months",
+        ).rows,
+      ).toEqual([
+        heading("Payment Terms"),
+        point("50% in advance with the order."),
+        heading("Validity"),
+        point("This quotation is valid for 30 days."),
+        point("12 months"),
+      ]);
+    });
+
+    it("takes a number that runs into the words for a mark, but not one that is part of a figure", () => {
+      expect(rowsFromPastedText("8.Legal Jurisdiction\nBoth the parties submit to the Court of Chandigarh only.").rows).toEqual([
+        heading("Legal Jurisdiction"),
+        point("Both the parties submit to the Court of Chandigarh only."),
+      ]);
+      expect(rowsFromPastedText("2.5 kW of connected load\n3.Heat pump on a pedestal").rows).toEqual([
+        point("2.5 kW of connected load"),
+        point("Heat pump on a pedestal"),
+      ]);
+    });
+
+    it("takes a numbered title that is longer than a word or two for a heading when its paragraph follows", () => {
+      expect(
+        rowsFromPastedText(
+          "2. Advance Payment & Payment delay clause\nAny advance payment received will be considered as the complete agreement.\nAdvance payment is non-refundable.",
+        ).rows,
+      ).toEqual([
+        heading("Advance Payment & Payment delay clause"),
+        point("Any advance payment received will be considered as the complete agreement."),
+        point("Advance payment is non-refundable."),
+      ]);
+    });
+
+    it("keeps a numbered line that is a point of a numbered list a point, even when a sentence follows it", () => {
+      expect(rowsFromPastedText("1. Payment as per schedule\n2. Delivery in four weeks\n3. GST extra as applicable.").rows.map((r) => r.heading)).toEqual([
+        false,
+        false,
+        false,
+      ]);
+      expect(rowsFromPastedText("1. Prices are 10% higher in the hills\nWithin the limits of the state, with GST extra.").rows.map((r) => r.heading)).toEqual([
+        false,
+        false,
+      ]);
+    });
+
+    it("takes an unmarked title for a heading when a list follows it, as long as the title is", () => {
+      expect(rowsFromPastedText("Scope of work for the Client\n1. Feed water supply to the tank.\n2. Pedestal for the heat pump.").rows).toEqual([
+        heading("Scope of work for the Client"),
+        point("Feed water supply to the tank."),
+        point("Pedestal for the heat pump."),
+      ]);
+      // A line in the middle of a list is not a title just because the next line is marked.
+      expect(rowsFromPastedText("1. Feed water supply to the tank.\nBalance in two parts\n2. Pedestal for the heat pump.").rows.map((r) => r.heading)).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it("puts back together a line that was cut at the edge of the page and goes on in lower case", () => {
+      const cut = [
+        "Payment delayed by 15 business days of the agreed timeline will incur a penalty of 0.5% per week,",
+        "of the total order value. Payment delay by the client exceeding 90 days will serve unconditional",
+        "authority to claim back the equipment.",
+        "Advance payment is non-refundable.",
+      ].join("\n");
+      expect(rowsFromPastedText(cut).rows).toEqual([
+        point(
+          "Payment delayed by 15 business days of the agreed timeline will incur a penalty of 0.5% per week, of the total order value. Payment delay by the client exceeding 90 days will serve unconditional authority to claim back the equipment.",
+        ),
+        point("Advance payment is non-refundable."),
+      ]);
+    });
+
+    it("puts back together a line that stops on a word that needs another after it, whatever the next line starts with", () => {
+      expect(
+        rowsFromPastedText(
+          "1. Feed water supply and hot water outlet with suitable NRV to and from the storage tank. In case of\nNon-Pressurised Tank, plumbing work for air release.\n2. Pedestal.",
+        ).rows,
+      ).toEqual([
+        point("Feed water supply and hot water outlet with suitable NRV to and from the storage tank. In case of Non-Pressurised Tank, plumbing work for air release."),
+        point("Pedestal."),
+      ]);
+    });
+
+    it("keeps a numbered point's second paragraph with it, when the next number follows", () => {
+      expect(
+        rowsFromPastedText("1. Plumbing between the tank and the heat pump.\nIn case of a pool: between the filter and the heat pump.\n2. Wiring within 5 meters.").rows,
+      ).toEqual([
+        point("Plumbing between the tank and the heat pump. In case of a pool: between the filter and the heat pump."),
+        point("Wiring within 5 meters."),
+      ]);
+    });
+
+    it("does not put lines together that are separate points: short ones, whole sentences, titles and marked lines", () => {
+      // A short line, even without an end, is a point of its own.
+      expect(rowsFromPastedText("• Payment: 50% advance with the order, balance before\n• delivery in 4 weeks").rows.map((r) => r.text)).toEqual([
+        "Payment: 50% advance with the order, balance before",
+        "delivery in 4 weeks",
+      ]);
+      // A long line that is a whole sentence ends the point, whatever the next line starts with.
+      expect(
+        rowsFromPastedText(
+          "Prices are ex-works and valid for thirty days from the date of this quotation only.\nwithin 4 weeks of the advance",
+        ).rows.map((r) => r.text),
+      ).toEqual(["Prices are ex-works and valid for thirty days from the date of this quotation only.", "within 4 weeks of the advance"]);
+      // A line that stops on "of" is not joined with a title that follows it.
+      expect(
+        rowsFromPastedText(
+          "Payment is due within thirty days of the date of the invoice, with the balance in the ordinary course of\nDelivery\nin 4 weeks",
+        ).rows.map((r) => r.text),
+      ).toEqual(["Payment is due within thirty days of the date of the invoice, with the balance in the ordinary course of", "Delivery", "in 4 weeks"]);
+    });
+  });
+
   describe("with the bold lines of the document", () => {
     const bold = new Set([pasteKey("Payment terms"), pasteKey("Delivery")]);
 
