@@ -5,8 +5,16 @@ import { FileStack, TriangleAlert } from "lucide-react";
 import type { SheetKind } from "@/lib/attachments";
 import { announceSheets as announce } from "@/lib/sheets-signal";
 
-/** One extra sheet of a quotation, with a link that works for the next hour (made on the server). */
-export type PrintSheet = { id: string; name: string; kind: SheetKind; url: string };
+/**
+ * One sheet that prints after a quotation, with a link that works for the next hour (made on the server). A "machine"
+ * sheet is the specification sheet of a machine on the quotation; an "extra" sheet was added to the quotation itself.
+ */
+export type PrintSheet = { id: string; name: string; kind: SheetKind; url: string; group: "machine" | "extra" };
+
+const GROUPS = [
+  { group: "machine", label: "Specification sheets of the machines", switchLabel: "Include the machine specification sheets when printing" },
+  { group: "extra", label: "Extra sheets", switchLabel: "Include the extra sheets when printing" },
+] as const;
 
 type SheetPage = { src: string; width: number; height: number };
 type SheetState = { status: "loading" | "ready" | "error"; pages: SheetPage[]; note?: string };
@@ -66,13 +74,14 @@ async function drawPdf(url: string, made: string[]): Promise<{ pages: SheetPage[
 }
 
 /**
- * The extra sheets of a quotation, put on the page after the quotation: each picture, and each page of each PDF, on a
- * page of its own, so that "Print / Save as PDF" gives one document with everything in it. On screen it is a preview
- * with a switch to leave the sheets out of the printout.
+ * The sheets of a quotation, put on the page after the quotation: first the specification sheet of each machine on it,
+ * then the extra sheets added to it. Each picture, and each page of each PDF, is on a page of its own, so that "Print /
+ * Save as PDF" gives one document with everything in it. On screen it is a preview with a switch for each kind of sheet
+ * to leave it out of the printout.
  */
 export function ExtraSheets({ sheets }: { sheets: PrintSheet[] }) {
   const [state, setState] = useState<Record<string, SheetState>>({});
-  const [include, setInclude] = useState(true);
+  const [include, setInclude] = useState<Record<PrintSheet["group"], boolean>>({ machine: true, extra: true });
 
   useEffect(() => {
     let cancelled = false;
@@ -108,26 +117,36 @@ export function ExtraSheets({ sheets }: { sheets: PrintSheet[] }) {
 
   const pending = sheets.filter((s) => (state[s.id]?.status ?? "loading") === "loading").length;
   const failed = sheets.filter((s) => state[s.id]?.status === "error");
+  const groups = GROUPS.map((g) => ({ ...g, sheets: sheets.filter((s) => s.group === g.group) })).filter((g) => g.sheets.length > 0);
 
   return (
-    <section className="mt-6 space-y-4 print:mt-0" aria-label="Extra sheets">
+    <section className="mt-6 space-y-4 print:mt-0" aria-label="Sheets after the quotation">
       <div className="rounded-lg border border-[var(--border)] bg-white p-4 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <FileStack className="size-4 text-slate-400" />
-            Extra sheets ({sheets.length}), printed after the quotation
+            Sheets after the quotation ({sheets.length}), printed with it
           </p>
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} className="size-4" />
-            Include them when printing
-          </label>
+          <div className="flex flex-col gap-1.5">
+            {groups.map((g) => (
+              <label key={g.group} className="flex items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={include[g.group]}
+                  onChange={(e) => setInclude((prev) => ({ ...prev, [g.group]: e.target.checked }))}
+                  className="size-4"
+                />
+                {g.switchLabel} ({g.sheets.length})
+              </label>
+            ))}
+          </div>
         </div>
         <p className="mt-1 text-xs text-slate-500">
           {pending > 0
             ? `Getting the sheets ready (${sheets.length - pending} of ${sheets.length})… Printing is possible once they are all here.`
             : failed.length > 0
               ? "Some sheets could not be shown and will not print:"
-              : "All sheets are ready. Add or remove sheets on the quotation page, then reload this page."}
+              : "All sheets are ready. A machine's sheet is added on its product page, and extra sheets on the quotation page; reload this page after changing them."}
         </p>
         {failed.length > 0 && (
           <ul className="mt-2 space-y-1 text-sm text-rose-700" role="alert">
@@ -143,37 +162,39 @@ export function ExtraSheets({ sheets }: { sheets: PrintSheet[] }) {
         )}
       </div>
 
-      <div className={include ? "" : "print:hidden"}>
-        {sheets.map((sheet) => {
-          const s = state[sheet.id];
-          return (
-            <div key={sheet.id} className="space-y-4">
-              {s?.note && s.status === "ready" && <p className="text-xs text-amber-700 print:hidden">{sheet.name}: {s.note}</p>}
-              {s?.status === "ready" &&
-                s.pages.map((page, index) => (
-                  <figure
-                    key={page.src + index}
-                    className={`break-before-page rounded-lg border border-[var(--border)] bg-white p-3 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none ${include ? "" : "opacity-40"}`}
-                  >
-                    <figcaption className="mb-2 text-xs text-slate-400 print:hidden">
-                      {sheet.name}
-                      {s.pages.length > 1 ? `, page ${index + 1} of ${s.pages.length}` : ""}
-                    </figcaption>
-                    {/* A drawn page or a short-lived signed address, so the plain element is the right one here. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={page.src}
-                      alt={`${sheet.name}, page ${index + 1}`}
-                      width={page.width}
-                      height={page.height}
-                      className="mx-auto block h-auto max-h-[255mm] w-auto max-w-full object-contain"
-                    />
-                  </figure>
-                ))}
-            </div>
-          );
-        })}
-      </div>
+      {groups.map((g) => (
+        <div key={g.group} data-sheet-group={g.group} className={include[g.group] ? "" : "print:hidden"}>
+          {g.sheets.map((sheet) => {
+            const s = state[sheet.id];
+            return (
+              <div key={sheet.id} className="space-y-4">
+                {s?.note && s.status === "ready" && <p className="text-xs text-amber-700 print:hidden">{sheet.name}: {s.note}</p>}
+                {s?.status === "ready" &&
+                  s.pages.map((page, index) => (
+                    <figure
+                      key={page.src + index}
+                      className={`break-before-page rounded-lg border border-[var(--border)] bg-white p-3 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none ${include[g.group] ? "" : "opacity-40"}`}
+                    >
+                      <figcaption className="mb-2 text-xs text-slate-400 print:hidden">
+                        {sheet.name}
+                        {s.pages.length > 1 ? `, page ${index + 1} of ${s.pages.length}` : ""}
+                      </figcaption>
+                      {/* A drawn page or a short-lived signed address, so the plain element is the right one here. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={page.src}
+                        alt={`${sheet.name}, page ${index + 1}`}
+                        width={page.width}
+                        height={page.height}
+                        className="mx-auto block h-auto max-h-[255mm] w-auto max-w-full object-contain"
+                      />
+                    </figure>
+                  ))}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </section>
   );
 }

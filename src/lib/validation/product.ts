@@ -23,6 +23,8 @@ export const productSchema = z.object({
   stockQty: optionalInt,
   datasheetUrl: optionalUrl,
   quotationPoints: z.string().max(20000, "The points are too long").optional(),
+  /** The line this machine makes on a quotation, in the company's own words (empty: the standard wording). */
+  quotationLine: z.string().max(2000, "The line on a quotation can have at most 2000 characters").optional(),
 });
 
 export const updateProductSchema = productSchema.extend({ productId: z.string().min(1) });

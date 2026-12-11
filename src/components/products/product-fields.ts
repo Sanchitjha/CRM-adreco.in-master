@@ -61,6 +61,16 @@ export function productFields(opts: {
     { name: "customerPrice", label: "Customer price (₹)", kind: "number", min: 0, step: "0.01", defaultValue: num(p?.customerPrice) },
     { name: "datasheetUrl", label: "Datasheet / brochure link", kind: "url", defaultValue: p?.datasheetUrl, placeholder: "https://", span: 2 },
     { name: "description", label: "Description", kind: "textarea", defaultValue: p?.description, span: 2 },
+    {
+      name: "quotationLine",
+      label: "Line on a quotation",
+      kind: "textarea",
+      rows: 3,
+      defaultValue: p?.quotationLine,
+      placeholder: "Leave empty for the standard line, worked out from the capacity, input power and operating range above",
+      hint: "What the line says when this machine is put on a quotation. The standard line is: Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 37 kW, Input: 8.9 kW, working Temperature -7°C to 43°C.",
+      span: 2,
+    },
     // The points this machine brings to a quotation when it is put on one (see lib/quotation-points, addProductPoints).
     { kind: "points", name: "quotationPoints", label: "Points on a quotation", defaultValue: p?.quotationPoints, suggest: "machine", span: 2 },
   ];

@@ -42,6 +42,17 @@ function readItems(itemsJson: string): { items: z.infer<typeof quoteItemsSchema>
   };
 }
 
+/**
+ * The lines' products that are still in the catalog. A line keeps its product only while there is one, so that an id left
+ * in a form that was open for a long time can never stop the quotation from being saved.
+ */
+async function catalogProductIds(items: { productId?: string }[]): Promise<Set<string>> {
+  const ids = [...new Set(items.map((i) => i.productId).filter((id): id is string => !!id))];
+  if (ids.length === 0) return new Set();
+  const found = await prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  return new Set(found.map((p) => p.id));
+}
+
 /** The points of the quotation as they are saved, one row to a line (see lib/quotation-points); nothing at all is saved as null. */
 function termsOrNull(terms: string | undefined): string | null {
   return pointsText(pointRows(terms)) || null;
@@ -119,6 +130,7 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
   });
 
   const quoteNumber = await nextQuoteNumber();
+  const knownProducts = await catalogProductIds(items);
 
   const quotation = await prisma.quotation.create({
     data: {
@@ -139,6 +151,7 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
         create: items.map((i) => ({
           description: i.description,
           specification: i.specification || null,
+          productId: i.productId && knownProducts.has(i.productId) ? i.productId : null,
           quantity: i.quantity,
           unitPrice: i.unitPrice,
           lineTotal: Math.round(i.quantity * i.unitPrice * 100) / 100,
@@ -203,6 +216,8 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
     transportCharge: data.transportCharge,
   });
 
+  const knownProducts = await catalogProductIds(items);
+
   // The old lines are replaced by the new ones in one step, so the quotation is never left half-changed.
   await prisma.$transaction(async (tx) => {
     await tx.quotationItem.deleteMany({ where: { quotationId: quote.id } });
@@ -222,6 +237,7 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
           create: items.map((i) => ({
             description: i.description,
             specification: i.specification || null,
+            productId: i.productId && knownProducts.has(i.productId) ? i.productId : null,
             quantity: i.quantity,
             unitPrice: i.unitPrice,
             lineTotal: Math.round(i.quantity * i.unitPrice * 100) / 100,

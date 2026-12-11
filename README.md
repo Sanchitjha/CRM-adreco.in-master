@@ -106,11 +106,33 @@ competitor fields; a **duplicate
 warning** when a lead is created twice; and a printable, branded **quotation** (Print / Save as PDF)
 with the amount in words.
 
-**Extra sheets on a quotation:** on the quotation page, *Extra sheets* takes the terms and conditions sheet, the
-technical specification sheet of the heat pump, or any other PDF or picture (up to 10 sheets, 25 MB each). They are
-printed after the quotation, in the order they were added, so Print / Save as PDF gives one document; a switch on the
-print page leaves them out. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
-Sheets are kept in the file storage (S3) like the other photos and files.
+**A machine's specification sheet:** each product's page has a *Specification sheet* card that keeps one PDF or picture,
+the technical sheet of that machine. A new file replaces the one before; removing it asks first. Whoever may manage products
+may add, replace or remove it, and everyone who may open the product can see it. A line made from a catalog product
+remembers the product, and Print / Save as PDF puts the sheet of each machine on the quotation after it, once for each
+machine and in the order of the lines, followed by the quotation's own extra sheets (below). The quotation page lists its
+machines and says which of them have a sheet. A machine that has a sheet does not repeat its specification under its line on
+the quotation, because the sheet carries it; a machine without one keeps the specification worked out from its details (see
+below). Removing a machine from the catalog keeps the line as it was quoted but the sheet no longer follows it; switching a
+machine off does not stop its old quotations from printing the sheet. Sheets are kept in the file storage (S3) like the other
+photos and files.
+
+**The line a machine makes on a quotation:** a heat pump's line is worded the way the company words it, with the figures
+taken from the machine: *Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with
+necessary accessories – Output: 47 kW, Input: 11 kW, working Temperature -7°C to 43°C* (the heating capacity, the input
+power and the operating range of the product page; a figure that is missing is left out). A product's *Line on a quotation*
+box replaces it with the company's own wording for that machine, over as many lines as needed (for a machine that heats and
+cools, say); leave it empty for the standard line. The standard line is about a hot water heat pump, so a spare part, a
+swimming pool heat pump (its category or name says *pool*) and a machine with no heating capacity have none: they are named
+by their name and model code unless a line was written for them.
+In *Add a heat pump by its capacity* a word may follow the capacity to choose between machines of one size: *37* offers the
+two 37 kW machines, *37 EVI* picks the EVI one (the words are looked for in the name, model code, series and category); when
+no machine of that size has the word, the machines of that size are offered.
+
+**Extra sheets on a quotation:** on the quotation page, *Extra sheets* takes any other PDF or picture, such as a drawing or
+a brochure (up to 10 sheets, 25 MB each). They are printed after the machines' specification sheets, in the order they were
+added, so Print / Save as PDF gives one document; the print page has a switch for the machines' sheets and another for the
+extra sheets. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
 
 **Standard points and specifications on a quotation:** under Settings, *Standard quotation points* holds the terms and
 conditions that every new quotation starts with. On the quotation form they are a numbered list of points: change any of
@@ -119,9 +141,9 @@ heading button on the row or *Add a heading*): a heading is not a point, so it i
 the points under it are numbered from 1 again. Headings are kept in the text as a line that starts with `# `. The
 quotation keeps its own copy, so changing the standard list
 later does not change quotations already made, and *Reset to the standard points* puts them back. When a machine is picked
-from the product catalog, its specification (capacity in kW, input power, COP, refrigerant, compressor, heat exchanger,
-operating range and warranty, from the details kept on the product) is filled in under its description; it can be changed
-or cleared for that quotation, and it prints under the description.
+from the product catalog and it has no specification sheet, its specification (capacity in kW, input power, COP, refrigerant,
+compressor, heat exchanger, operating range and warranty, from the details kept on the product) is filled in under its
+description; it can be changed or cleared for that quotation, and it prints under the description.
 
 **A machine's own points, and pasting a document:** each product has *Points on a quotation* (on its edit page, the same
 list of points and headings). When the machine is put on a quotation, by the catalog list or by typing its capacity in

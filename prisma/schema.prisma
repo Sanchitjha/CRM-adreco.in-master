@@ -32,13 +32,15 @@ enum StageStatus {
 }
 
 /// What a photo, video or file is attached to (see model Attachment). A QUOTATION's files are its "extra sheets": the
-/// terms and conditions, the technical specification of the heat pump, and so on, printed after the quotation.
+/// terms and conditions, a drawing, a brochure, and so on, printed after the quotation. A PRODUCT_SHEET is the one
+/// technical specification sheet (a PDF or a picture) of a machine; it is printed after every quotation the machine is on.
 enum AttachmentEntity {
   PRODUCT
   SITE_SURVEY
   INSTALLATION
   SERVICE_TICKET
   QUOTATION
+  PRODUCT_SHEET
 }
 
 enum DocumentStatus {
@@ -345,11 +347,16 @@ model QuotationItem {
   /// The technical details printed under the description, one "Label: value" per line. Filled in from the product when
   /// a machine is picked from the catalog, and editable on the quotation.
   specification String?
+  /// The catalog machine or part the line was made from, so that the machine's specification sheet is printed after the
+  /// quotation. Empty for a line typed by hand. The description and the price are copies and stay as they were quoted.
+  productId   String?
+  product     Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
   quantity    Int       @default(1)
   unitPrice   Decimal   @db.Decimal(12, 2)
   lineTotal   Decimal   @db.Decimal(12, 2)
 
   @@index([quotationId])
+  @@index([productId])
 }
 
 model FollowUp {
@@ -544,7 +551,7 @@ model Attachment {
   id           String           @id @default(cuid())
   entityType   AttachmentEntity
   /// The id of the product, survey, installation, ticket or quotation (not a foreign key, because it can point at five
-  /// tables).
+  /// tables). For a PRODUCT_SHEET it is the id of the machine whose specification sheet this is.
   entityId     String
   fileName     String
   contentType  String
@@ -668,13 +675,18 @@ model Product {
   // The points (terms) this machine brings to a quotation when it is put on one: one row to a line, a heading written "# Payment".
   quotationPoints String?
 
+  // The line this machine makes on a quotation, in the company's own words. When it is empty the line is worked out from
+  // the capacity, the input power and the operating range (see machineLineText in src/lib/product-spec.ts).
+  quotationLine String?
+
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  serialNumbers SerialNumber[]
-  ticketParts   TicketPart[]
-  dealerStock   DealerStock[]
+  serialNumbers  SerialNumber[]
+  ticketParts    TicketPart[]
+  dealerStock    DealerStock[]
+  quotationItems QuotationItem[]
 
   @@index([category])
   @@index([series])

@@ -14,6 +14,8 @@ export const quoteItemSchema = z.object({
   description: z.string().trim().min(1, "Item description is required"),
   /** Technical details printed under the description, one "Label: value" per line. */
   specification: z.string().trim().max(2000, "A specification can have at most 2000 characters").optional(),
+  /** The catalog machine or part the line was made from (its specification sheet prints with the quotation). */
+  productId: z.string().trim().max(64).optional(),
   quantity: z.coerce.number().int().positive("Quantity must be at least 1"),
   unitPrice: z.coerce.number().nonnegative("Unit price cannot be negative"),
 });

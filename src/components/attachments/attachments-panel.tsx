@@ -5,11 +5,12 @@ import { loadAttachmentRights } from "@/lib/attachment-access";
 import { kindOfContentType, type AttachmentEntityType } from "@/lib/attachments";
 import { getAttachmentUrl } from "@/lib/s3";
 import { SectionCard } from "@/components/ui";
-import { AttachmentsView, type AttachmentItem } from "./attachments-view";
+import { AttachmentsView, type AttachmentItem, type AttachmentVariant } from "./attachments-view";
 
 /**
  * The "Photos, videos and files" card of a product, site survey, installation or service ticket, or (variant "sheets")
- * the "Extra sheets" card of a quotation. It shows nothing to someone who may not open the item.
+ * the "Extra sheets" card of a quotation, or (variant "sheet") the one "Specification sheet" of a machine. It shows
+ * nothing to someone who may not open the item.
  */
 export async function AttachmentsPanel({
   entityType,
@@ -22,22 +23,23 @@ export async function AttachmentsPanel({
   entityId: string;
   title?: string;
   description?: string;
-  variant?: "gallery" | "sheets";
+  variant?: AttachmentVariant;
 }) {
   const user = await requireUser();
   const rights = await loadAttachmentRights(user, entityType, entityId);
   if (!rights?.view) return null;
   const sheets = variant === "sheets";
+  const listed = variant !== "gallery";
 
   const storageReady = !!process.env.S3_BUCKET_NAME;
   const rows = await prisma.attachment.findMany({
     where: { entityType, entityId },
-    // Sheets print in the order they were added; a gallery shows the newest first.
+    // Sheets print in the order they were added; a gallery (and a machine's one sheet) shows the newest first.
     orderBy: { createdAt: sheets ? "asc" : "desc" },
     include: { uploadedBy: { select: { name: true } } },
   });
   // Someone who cannot add sheets has nothing to look at when there are none.
-  if (sheets && rows.length === 0 && !rights.upload) return null;
+  if (listed && rows.length === 0 && !rights.upload) return null;
 
   const items: AttachmentItem[] = await Promise.all(
     rows.map(async (row) => {
@@ -46,7 +48,7 @@ export async function AttachmentsPanel({
       if (storageReady) {
         try {
           // A PDF sheet opens in the browser's own viewer; any other file is offered as a download.
-          url = await getAttachmentUrl(row.s3Key, { fileName: row.fileName, inline: sheets || kind !== "file" });
+          url = await getAttachmentUrl(row.s3Key, { fileName: row.fileName, inline: listed || kind !== "file" });
         } catch {
           url = null;
         }
@@ -66,9 +68,9 @@ export async function AttachmentsPanel({
 
   return (
     <SectionCard
-      title={title ?? (sheets ? "Extra sheets" : "Photos, videos and files")}
+      title={title ?? (sheets ? "Extra sheets" : variant === "sheet" ? "Specification sheet" : "Photos, videos and files")}
       description={description}
-      icon={sheets ? FileStack : Images}
+      icon={listed ? FileStack : Images}
     >
       <AttachmentsView
         entityType={entityType}

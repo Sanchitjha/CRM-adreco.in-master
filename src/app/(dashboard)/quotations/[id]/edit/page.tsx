@@ -48,6 +48,8 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
       specification: i.specification ?? "",
       quantity: String(i.quantity),
       unitPrice: String(Number(i.unitPrice)),
+      // The line keeps the machine it was made from, so that the machine's specification sheet still prints.
+      ...(i.productId ? { productId: i.productId } : {}),
     })),
   };
 

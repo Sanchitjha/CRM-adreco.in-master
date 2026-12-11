@@ -11,6 +11,7 @@ import {
   checkUpload,
   formatBytes,
   isAttachmentEntity,
+  isPrintedSheet,
   keyBelongsTo,
   maxAttachmentsFor,
   resolveContentType,
@@ -193,6 +194,51 @@ describe("the extra sheets of a quotation", () => {
     expect(attachmentKey("QUOTATION", "q1", "id1", "Terms and conditions.pdf")).toBe(
       "leads/attachments/quotation/q1/id1-Terms and conditions.pdf",
     );
+  });
+});
+
+describe("the specification sheet of a machine", () => {
+  it("is a kind of item of its own, and goes back to the machine's page", () => {
+    expect(isAttachmentEntity("PRODUCT_SHEET")).toBe(true);
+    expect(attachmentPath("PRODUCT_SHEET", "p1")).toBe("/products/p1");
+  });
+
+  it("is one sheet, which a new one replaces", () => {
+    expect(maxAttachmentsFor("PRODUCT_SHEET")).toBe(1);
+    expect(isPrintedSheet("PRODUCT_SHEET")).toBe(true);
+    expect(isPrintedSheet("QUOTATION")).toBe(true);
+    expect(isPrintedSheet("PRODUCT")).toBe(false);
+  });
+
+  it("accepts a PDF or a picture, the same as an extra sheet, and says what it is when it refuses", () => {
+    expect(checkUpload({ fileName: "37 KW Commercial Heat Pump.pdf", contentType: "application/pdf", size: MB }, "PRODUCT_SHEET")).toEqual({
+      ok: true,
+      contentType: "application/pdf",
+      kind: "file",
+    });
+    expect(checkUpload({ fileName: "sheet.png", contentType: "image/png", size: MB }, "PRODUCT_SHEET").ok).toBe(true);
+    const word = checkUpload(
+      { fileName: "spec.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", size: MB },
+      "PRODUCT_SHEET",
+    );
+    expect(word.ok).toBe(false);
+    expect(word.ok === false && word.error).toContain("A specification sheet must be a PDF or a picture");
+    const extra = checkUpload({ fileName: "spec.docx", contentType: "application/msword", size: MB }, "QUOTATION");
+    expect(extra.ok === false && extra.error).toContain("An extra sheet must be a PDF or a picture");
+  });
+
+  it("is kept under leads/ in a folder of its own, apart from the machine's photos", () => {
+    expect(attachmentKey("PRODUCT_SHEET", "p1", "id1", "37 KW Commercial Heat Pump.pdf")).toBe(
+      "leads/attachments/product_sheet/p1/id1-37 KW Commercial Heat Pump.pdf",
+    );
+    expect(keyBelongsTo("leads/attachments/product_sheet/p1/id1-a.pdf", "PRODUCT_SHEET", "p1", "id1")).toBe(true);
+    expect(keyBelongsTo("leads/attachments/product/p1/id1-a.pdf", "PRODUCT_SHEET", "p1", "id1")).toBe(false);
+  });
+
+  it("is added and removed by whoever manages the products, and seen by everyone who may open them", () => {
+    expect(attachmentRights("PRODUCT_SHEET", facts("SALES"))).toEqual({ view: true, upload: false, removeAny: false });
+    expect(attachmentRights("PRODUCT_SHEET", facts("ADMIN", { moduleManage: true }))).toEqual({ view: true, upload: true, removeAny: true });
+    expect(attachmentRights("PRODUCT_SHEET", facts("SALES", { moduleView: false })).view).toBe(false);
   });
 });
 

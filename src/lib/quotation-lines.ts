@@ -11,6 +11,11 @@ export type QuoteRow = {
   unitPrice: string;
   /** Technical details printed under the description, one "Label: value" per line. Empty or missing for none. */
   specification?: string;
+  /**
+   * The catalog machine or part this line was made from. The quotation remembers it, so that the machine's specification
+   * sheet prints after the quotation. Missing for a line typed by hand.
+   */
+  productId?: string;
 };
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -128,27 +133,43 @@ export type CatalogProduct = {
   customerPrice: number | null;
   /** Heating capacity in kW, which is shown next to the name in the picker when the name does not say it. */
   heatingCapacityKw?: number | null;
-  /** The product's technical details as "Label: value" lines (see product-spec.ts); empty when it has none. */
+  /**
+   * The product's technical details as "Label: value" lines (see product-spec.ts); empty when it has none, and when the
+   * product has a specification sheet, which carries them and prints with the quotation.
+   */
   specification?: string;
   /** The points kept on the product, which are added to the quotation's points when it is put on the quotation. */
   points?: PointRow[];
+  /** The product's series and category, in which a word typed next to a capacity ("37 EVI") is looked for. */
+  series?: string | null;
+  category?: string | null;
+  /**
+   * The line this product makes on a quotation: its own wording, or Adreco's standard wording worked out from its
+   * capacity (see machineLineText). Empty or missing when it has neither, and the name and model code are used.
+   */
+  line?: string;
+  /** Whether the product has a specification sheet, printed after every quotation it is on. */
+  hasSheet?: boolean;
 };
 
-/** The line text a catalog product produces, e.g. "EVI Heat Pump 30 kW (EVI-30)". */
-export function catalogLineDescription(product: Pick<CatalogProduct, "name" | "modelCode">): string {
-  return `${product.name} (${product.modelCode})`;
+/** The line text a catalog product produces: its own wording, or its name and model code, e.g. "EVI Heat Pump 30 kW (EVI-30)". */
+export function catalogLineDescription(product: Pick<CatalogProduct, "name" | "modelCode" | "line">): string {
+  const line = (product.line ?? "").trim();
+  return line !== "" ? line : `${product.name} (${product.modelCode})`;
 }
 
 /**
  * Adds a catalog product to the quote's line items. Picking a product that is already on the quote adds one more
  * unit to its line; otherwise it takes over an untouched last row, or becomes a new line at the customer price, with the
- * product's specification under the description. The price and the specification are copied once and stay editable, so
- * a later catalog change never alters a quote.
+ * product's specification under the description. The line remembers its product, so the quotation can print the
+ * product's specification sheet. The price and the specification are copied once and stay editable, so a later catalog
+ * change never alters a quote.
  */
 export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): QuoteRow[] {
   const description = catalogLineDescription(product);
 
-  const existing = rows.findIndex((r) => r.description.trim() === description);
+  // A line is known by its product when it has one (two machines can share the same wording), otherwise by its text.
+  const existing = rows.findIndex((r) => (r.productId ? r.productId === product.id : r.description.trim() === description));
   if (existing !== -1) {
     return rows.map((r, i) => (i === existing ? { ...r, quantity: String((Number(r.quantity) || 0) + 1) } : r));
   }
@@ -157,6 +178,7 @@ export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): Quote
     description,
     quantity: "1",
     unitPrice: product.customerPrice === null ? "" : String(product.customerPrice),
+    productId: product.id,
     ...(product.specification ? { specification: product.specification } : {}),
   };
 
@@ -195,11 +217,38 @@ export function machineCapacity(product: Pick<CatalogProduct, "name" | "modelCod
   return capacityInText(product.name) ?? capacityInText(product.modelCode);
 }
 
-/** The machines in the catalog with this capacity in kW (spare parts have none). */
-export function machinesByCapacity(products: readonly CatalogProduct[], kw: number): CatalogProduct[] {
+/** What was typed in the capacity box: a capacity, and the words next to it that say which machine of that capacity. */
+export type MachineQuery = { kw: number; words: string[] };
+
+/**
+ * Reads the capacity box: "37", "37 kW" and "7,5" are a capacity; "37 EVI", "evi 37 kW" and "37 kW commercial" are a
+ * capacity with the words that choose between machines of the same size (an EVI heat pump of 37 kW and a commercial one
+ * of 37 kW have different sheets). The words are lower-cased. Null when there is no capacity in it.
+ */
+export function parseMachineQuery(text: string): MachineQuery | null {
+  const match = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:kw)?(?=\s|$)/i.exec(text);
+  if (!match) return null;
+  const kw = Number(match[1].replace(",", "."));
+  if (!Number.isFinite(kw) || kw <= 0) return null;
+  const rest = `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`;
+  return { kw, words: rest.toLowerCase().split(/\s+/).filter(Boolean) };
+}
+
+/** True when every word is somewhere in the machine's name, model code, series or category. */
+function mentionsAll(product: CatalogProduct, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const text = `${product.name} ${product.modelCode} ${product.series ?? ""} ${product.category ?? ""}`.toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+/**
+ * The machines in the catalog with this capacity in kW (spare parts have none), narrowed to the ones that mention every
+ * word given when there are any.
+ */
+export function machinesByCapacity(products: readonly CatalogProduct[], kw: number, words: readonly string[] = []): CatalogProduct[] {
   return products.filter((p) => {
     const own = p.isSparePart ? null : machineCapacity(p);
-    return own !== null && Math.abs(own - kw) < 0.005;
+    return own !== null && Math.abs(own - kw) < 0.005 && mentionsAll(p, words);
   });
 }
 

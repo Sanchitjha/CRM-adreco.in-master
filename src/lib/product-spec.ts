@@ -53,6 +53,42 @@ export function buildSpecification(product: SpecSource): string {
 }
 
 /**
+ * Adreco's own wording for a heat pump on a quotation, as it stands in its proposals: the output, the input and the working
+ * temperature, each taken from the machine's specification sheet ("Output: 47 kW, Input: 11 kW, working Temperature -7°C
+ * to 43°C"). Null when the product has no capacity, because without it there is nothing to say. The input and the
+ * temperature are left out when the product does not have them, never written empty.
+ */
+export function standardMachineLine(product: SpecSource): string | null {
+  const output = capacityText(product.heatingCapacityKw);
+  if (output === null) return null;
+  const input = capacityText(product.inputPowerKw);
+  const range = words(product.operatingRange);
+  return (
+    "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories" +
+    ` – Output: ${output}${input ? `, Input: ${input}` : ""}${range ? `, working Temperature ${range}` : ""}`
+  );
+}
+
+/** A swimming pool heat pump (its category or its name says "pool"): it heats a pool, not a hot water system. */
+export function isPoolHeatPump(product: { name?: string | null; category?: string | null }): boolean {
+  return /\bpool\b/i.test(`${product.category ?? ""} ${product.name ?? ""}`);
+}
+
+/**
+ * The line a machine makes on a quotation: the text kept on the product when there is one (the administrator's own
+ * wording, which may run over several lines), otherwise the standard wording above. Null when it has neither, and the
+ * quotation then falls back to the machine's name and model code. The standard wording is about a hot water heat pump,
+ * so a spare part and a swimming pool heat pump never get it: they have a line only when one was written for them.
+ */
+export function machineLineText(
+  product: SpecSource & { name?: string | null; category?: string | null; quotationLine?: string | null; isSparePart?: boolean },
+): string | null {
+  const own = (product.quotationLine ?? "").replace(/\r\n?/g, "\n").trim();
+  if (own !== "") return own;
+  return product.isSparePart || isPoolHeatPump(product) ? null : standardMachineLine(product);
+}
+
+/**
  * The capacity to show next to a product in a list, "30 kW", unless the product's name already says it ("EVI Heat Pump
  * 30 kW"), so that the same machine is not told twice.
  */

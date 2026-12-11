@@ -12,7 +12,7 @@ import {
   applyPastedRows,
   catalogCapacities,
   machinesByCapacity,
-  parseCapacity,
+  parseMachineQuery,
   parsePastedRows,
   type CatalogProduct,
   type QuoteRow,
@@ -95,6 +95,7 @@ export function QuotationForm({
   const parsedItems = rows.map((r) => ({
     description: r.description,
     specification: (r.specification ?? "").trim(),
+    productId: r.productId ?? "",
     quantity: num(r.quantity),
     unitPrice: num(r.unitPrice),
   }));
@@ -110,6 +111,7 @@ export function QuotationForm({
     parsedItems.filter((i) => i.description.trim().length > 0).map((i) => ({
       description: i.description.trim(),
       ...(i.specification ? { specification: i.specification } : {}),
+      ...(i.productId ? { productId: i.productId } : {}),
       quantity: Math.max(1, Math.round(i.quantity)),
       unitPrice: i.unitPrice,
     })),
@@ -141,20 +143,26 @@ export function QuotationForm({
     setNoteHasPoints(false);
     setCapacityNote(text);
   }
-  /** Tells what putting a machine on the quotation did to the points, so that it is seen even when they are far down the page. */
+  /**
+   * Tells what putting a machine on the quotation did to the points, and whether its specification sheet will print, so
+   * that both are seen even when the points are far down the page.
+   */
   function announceMachine(product: CatalogProduct) {
     const hasPoints = (product.points ?? []).length > 0;
     // (Called right after the machine was picked, when `points` is still the list as it was.)
     const alreadyThere = hasPoints && addProductPoints(points, product).length === points.length;
+    const sheet = product.hasSheet
+      ? " Its specification sheet will print after the quotation."
+      : " It has no specification sheet yet; add one on its product page and it will print with every quotation this machine is on.";
     setCapacityChoices([]);
     if (!hasPoints) {
       showNote(
-        `Added ${product.name}. No points are saved for this machine yet, so none were added; they can be saved on its product page, under Points on a quotation.`,
+        `Added ${product.name}. No points are saved for this machine yet, so none were added; they can be saved on its product page, under Points on a quotation.${sheet}`,
       );
     } else if (alreadyThere) {
-      showNote(`Added ${product.name}. Its points were already on the quotation.`);
+      showNote(`Added ${product.name}. Its points were already on the quotation.${sheet}`);
     } else {
-      setCapacityNote(`Added ${product.name}, with its points.`);
+      setCapacityNote(`Added ${product.name}, with its points.${sheet}`);
       setNoteHasPoints(true);
     }
   }
@@ -164,29 +172,38 @@ export function QuotationForm({
     pickProduct(product);
     if (!product.isSparePart) announceMachine(product);
   }
-  /** "37" finds the 37 kW machine and adds it; when several have that capacity they are offered to choose from. */
+  /**
+   * "37" finds the 37 kW machine and adds it; "37 EVI" finds the EVI one of that size. When several match they are offered
+   * to choose from, and when the size exists but nothing of it matches the words, the machines of that size are offered.
+   */
   function addByCapacity() {
-    const kw = parseCapacity(capacity);
+    const query = parseMachineQuery(capacity);
     setCapacityChoices([]);
-    if (kw === null) {
-      showNote("Type the capacity in kW, for example 37.");
+    if (query === null) {
+      showNote("Type the capacity in kW, for example 37, or with a word that says which one, for example 37 EVI.");
       return;
     }
-    const found = machinesByCapacity(products, kw);
-    if (found.length === 0) {
+    const { kw, words } = query;
+    const asked = words.length > 0 ? ` matching “${words.join(" ")}”` : "";
+    const sameSize = machinesByCapacity(products, kw);
+    const found = words.length > 0 ? machinesByCapacity(products, kw, words) : sameSize;
+    if (sameSize.length === 0) {
       const all = catalogCapacities(products);
       showNote(
         all.length > 0
           ? `There is no heat pump of ${kw} kW in the catalog. The catalog has ${all.join(", ")} kW.`
           : `There is no heat pump of ${kw} kW in the catalog, and no machine there has its capacity filled in yet. Fill in Heating capacity (kW) on the machine's product page, or pick the machine from the list above.`,
       );
+    } else if (found.length === 0) {
+      setCapacityChoices(sameSize);
+      showNote(`There is no heat pump of ${kw} kW${asked}. The ${kw} kW ones are:`);
     } else if (found.length === 1) {
       pickProduct(found[0]);
       setCapacity("");
       announceMachine(found[0]);
     } else {
       setCapacityChoices(found);
-      showNote(`There are ${found.length} heat pumps of ${kw} kW. Choose one:`);
+      showNote(`There are ${found.length} heat pumps of ${kw} kW${asked}. Choose one:`);
     }
   }
   function chooseByCapacity(product: CatalogProduct) {
@@ -288,7 +305,7 @@ export function QuotationForm({
           </div>
         </div>
 
-        {/* A heat pump by its capacity: type 37 and its line, specification and points are added. */}
+        {/* A heat pump by its capacity: type 37 (or 37 EVI) and its line, points and specification sheet are added. */}
         {machines.length > 0 && (
           <div className="mb-3 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -307,8 +324,8 @@ export function QuotationForm({
                   e.preventDefault();
                   addByCapacity();
                 }}
-                placeholder="kW, e.g. 37"
-                className="input w-32 py-1.5 text-sm"
+                placeholder="kW, e.g. 37 or 37 EVI"
+                className="input w-44 py-1.5 text-sm"
               />
               <datalist id="capacityList">
                 {catalogCapacities(products).map((kw) => (
@@ -431,8 +448,10 @@ export function QuotationForm({
         </div>
         {products.length > 0 && (
           <p className="mt-2 text-xs text-slate-500">
-            A machine picked from the product catalog brings its specification, worked out from its kW and the details kept on
-            the product. Change or clear it for this quotation if you need to; it prints under the description.
+            A machine picked from the product catalog brings its line (the standard wording for a heat pump, or the one saved on
+            the product) and its price. Its specification sheet prints after the quotation by itself. A machine that has no sheet
+            brings its specification instead, worked out from its kW and the details kept on the product, under the line. Change
+            or clear anything for this quotation if you need to.
           </p>
         )}
       </section>
@@ -543,8 +562,9 @@ export function QuotationForm({
         suggested={canSaveStandardPoints && standardPoints.length === 0 ? SUGGESTED_FOR_QUOTATION : undefined}
       />
       <p className="text-xs text-slate-500">
-        Extra sheets, such as your terms and conditions sheet or the technical specification sheet of the heat pump, are
-        added on the quotation page after you save. They print after the quotation.
+        The specification sheet of each machine on the quotation prints after it by itself (it is added on the machine&apos;s
+        product page). Other sheets, such as a drawing or a brochure, are added on the quotation page after you save, and print
+        after the quotation as well.
       </p>
 
       {state.error && (
