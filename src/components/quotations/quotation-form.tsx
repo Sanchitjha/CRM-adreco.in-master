@@ -14,6 +14,7 @@ import {
   machinesByCapacity,
   parseMachineQuery,
   parsePastedRows,
+  suggestQuotationTitle,
   type CatalogProduct,
   type QuoteRow,
 } from "@/lib/quotation-lines";
@@ -35,6 +36,10 @@ export type ExistingQuotation = {
   gstPct: string;
   installationCharge: string;
   transportCharge: string;
+  /** The title line printed above the items, or "". */
+  title: string;
+  /** Whether the printed quotation shows prices. */
+  showPrices: boolean;
   notes: string;
   terms: string;
   rows: QuoteRow[];
@@ -81,6 +86,10 @@ export function QuotationForm({
   const [gstPct, setGstPct] = useState(existing?.gstPct ?? "18");
   const [installation, setInstallation] = useState(existing?.installationCharge ?? "");
   const [transport, setTransport] = useState(existing?.transportCharge ?? "");
+  // The title line printed above the items, and whether the printed quotation shows prices.
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [titleNote, setTitleNote] = useState<string | null>(null);
+  const [showPrices, setShowPrices] = useState(existing?.showPrices ?? true);
   // A new quotation starts with the company's standard points; a saved one with its own.
   const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : standardPoints.map((row) => ({ ...row }))));
   // A heat pump added by typing its capacity: what was typed, what came of it, and the machines to choose from when several match.
@@ -211,6 +220,16 @@ export function QuotationForm({
     setCapacity("");
     announceMachine(product);
   }
+  /** Fills the title line from the heat pumps on the quotation, in the words of the company's proposals; it stays editable. */
+  function suggestTitle() {
+    const suggested = suggestQuotationTitle(rows, products);
+    if (suggested === null) {
+      setTitleNote("Add a heat pump from the catalog first, and the title is made from it. Or type the title yourself.");
+      return;
+    }
+    setTitle(suggested);
+    setTitleNote("Made from the heat pumps on this quotation. Change it as you like.");
+  }
   /** The points on the form as the company's standard points from now on (a button for an administrator). */
   function saveStandardPoints(list: PointRow[]) {
     const data = new FormData();
@@ -257,6 +276,52 @@ export function QuotationForm({
           </label>
           <input id="validUntil" name="validUntil" type="date" className="input" defaultValue={existing?.validUntil ?? ""} />
         </div>
+      </div>
+
+      {/* The title line printed above the items, and whether the printed quotation shows prices */}
+      <div className="space-y-3">
+        <div>
+          <label htmlFor="title" className="label">
+            Title line <span className="font-normal text-slate-400">(printed above the items, optional)</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="title"
+              name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
+              autoComplete="off"
+              placeholder="e.g. Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)"
+              className="input min-w-0 flex-1"
+            />
+            <button type="button" onClick={suggestTitle} className="btn btn-secondary btn-sm">
+              Suggest from the machines
+            </button>
+          </div>
+          {titleNote && (
+            <p role="status" className="mt-1 text-xs text-slate-500">
+              {titleNote}
+            </p>
+          )}
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-[var(--border)] px-3 py-2">
+          <input
+            type="checkbox"
+            id="withoutPrices"
+            checked={!showPrices}
+            onChange={(e) => setShowPrices(!e.target.checked)}
+            className="mt-0.5 size-4 rounded border-slate-300 accent-[var(--primary)]"
+          />
+          {/* The checkbox is only the switch; the value that is saved is this hidden one. */}
+          <input type="hidden" name="showPrices" value={showPrices ? "1" : "0"} />
+          <span className="text-sm text-slate-800">
+            Print this quotation without prices
+            <span className="block text-xs text-slate-500">
+              The printed copy then lists the items only (no unit prices, amounts or totals), as a scope of supply. The prices stay on the quotation here.
+            </span>
+          </span>
+        </label>
       </div>
 
       {/* Line items */}

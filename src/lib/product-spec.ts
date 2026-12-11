@@ -46,25 +46,41 @@ export function buildSpecification(product: SpecSource): string {
     ["Operating range", words(product.operatingRange)],
   ];
   const lines = details.flatMap(([label, value]) => (value === null ? [] : [`${label}: ${value}`]));
-  // The warranty period always has a value (it defaults to 12 months), so on its own it says nothing about the machine.
+  // The warranty period always has a value (it defaults to 24 months), so on its own it says nothing about the machine.
   if (lines.length === 0) return "";
   if (product.warrantyMonths && product.warrantyMonths > 0) lines.push(`Warranty: ${product.warrantyMonths} months`);
   return lines.join("\n");
 }
 
+const HOT_WATER_LEAD = "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories";
+const HEATING_COOLING_LEAD = "Supply of Air source heat pump, Heating and Cooling system with microprocessor controller along with necessary accessories";
+
+/**
+ * A heat pump that heats and cools: its category or its name says "heating and cooling" ("Heating & Cooling", "heating/cooling")
+ * or "reversible", or it belongs to a central heating or space heating system (the company's space heating quotation words
+ * its machine as "Heating and Cooling system"). Adreco words its line differently (see standardMachineLine).
+ */
+export function isHeatingCoolingHeatPump(product: { name?: string | null; category?: string | null }): boolean {
+  return /\bheating\s*(?:and|&|\/|\+)\s*cooling\b|\breversible\b|\b(?:central|space)\s+heating\b/i.test(
+    `${product.category ?? ""} ${product.name ?? ""}`,
+  );
+}
+
 /**
  * Adreco's own wording for a heat pump on a quotation, as it stands in its proposals: the output, the input and the working
  * temperature, each taken from the machine's specification sheet ("Output: 47 kW, Input: 11 kW, working Temperature -7°C
- * to 43°C"). Null when the product has no capacity, because without it there is nothing to say. The input and the
- * temperature are left out when the product does not have them, never written empty.
+ * to 43°C"). A hot water heat pump is "Supply of Hot Water Air source heat pump, Hot water system ..."; one that heats and
+ * cools (see isHeatingCoolingHeatPump) is "Supply of Air source heat pump, Heating and Cooling system ...", as in the
+ * company's quotation for a space heating system. Null when the product has no capacity, because without it there is
+ * nothing to say. The input and the temperature are left out when the product does not have them, never written empty.
  */
-export function standardMachineLine(product: SpecSource): string | null {
+export function standardMachineLine(product: SpecSource & { name?: string | null; category?: string | null }): string | null {
   const output = capacityText(product.heatingCapacityKw);
   if (output === null) return null;
   const input = capacityText(product.inputPowerKw);
   const range = words(product.operatingRange);
   return (
-    "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories" +
+    (isHeatingCoolingHeatPump(product) ? HEATING_COOLING_LEAD : HOT_WATER_LEAD) +
     ` – Output: ${output}${input ? `, Input: ${input}` : ""}${range ? `, working Temperature ${range}` : ""}`
   );
 }
@@ -77,8 +93,9 @@ export function isPoolHeatPump(product: { name?: string | null; category?: strin
 /**
  * The line a machine makes on a quotation: the text kept on the product when there is one (the administrator's own
  * wording, which may run over several lines), otherwise the standard wording above. Null when it has neither, and the
- * quotation then falls back to the machine's name and model code. The standard wording is about a hot water heat pump,
- * so a spare part and a swimming pool heat pump never get it: they have a line only when one was written for them.
+ * quotation then falls back to the machine's name and model code. The standard wording is about a heat pump that heats
+ * water or heats and cools, so a spare part and a swimming pool heat pump never get it: they have a line only when one was
+ * written for them.
  */
 export function machineLineText(
   product: SpecSource & { name?: string | null; category?: string | null; quotationLine?: string | null; isSparePart?: boolean },

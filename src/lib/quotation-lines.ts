@@ -1,4 +1,5 @@
 import type { PointRow } from "@/lib/quotation-points";
+import { isHeatingCoolingHeatPump, isPoolHeatPump } from "@/lib/product-spec";
 
 /**
  * Line-item rows as the quotation form holds them (everything is text until it is sent to the server), and the
@@ -242,14 +243,60 @@ function mentionsAll(product: CatalogProduct, words: readonly string[]): boolean
 }
 
 /**
+ * The sizes in kW a machine is known by: the capacity kept on the product, and the one its name or model code states. They
+ * are the same for most machines; a "23 kW" machine whose sheet says 23.3 kW is found by typing either.
+ */
+function machineSizes(product: CatalogProduct): number[] {
+  if (product.isSparePart) return [];
+  const sizes = [machineCapacity(product), capacityInText(product.name), capacityInText(product.modelCode)];
+  return sizes.filter((s): s is number => s !== null);
+}
+
+/**
  * The machines in the catalog with this capacity in kW (spare parts have none), narrowed to the ones that mention every
- * word given when there are any.
+ * word given when there are any. A machine counts for its stored capacity and for the size its name or model code states.
  */
 export function machinesByCapacity(products: readonly CatalogProduct[], kw: number, words: readonly string[] = []): CatalogProduct[] {
-  return products.filter((p) => {
-    const own = p.isSparePart ? null : machineCapacity(p);
-    return own !== null && Math.abs(own - kw) < 0.005 && mentionsAll(p, words);
-  });
+  return products.filter((p) => machineSizes(p).some((own) => Math.abs(own - kw) < 0.005) && mentionsAll(p, words));
+}
+
+/** Sizes in a list, written the way a title says them: "47 kW", "47 kW & 37 kW", "47 kW, 37 kW & 23 kW". */
+function sizeList(sizes: readonly number[]): string {
+  const text = sizes.map((s) => `${s} kW`);
+  return text.length <= 1 ? (text[0] ?? "") : `${text.slice(0, -1).join(", ")} & ${text[text.length - 1]}`;
+}
+
+/**
+ * The title line a quotation can start with, made from the heat pumps on it, in the words of the company's proposals:
+ * "Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)". The sizes are in the order of the lines, each once;
+ * it says "Commercial Offer" when every machine is a commercial one (and just "Offer" otherwise), and "(Heating and
+ * Cooling System)" when every machine heats and cools. Spare parts, swimming pool heat pumps and lines typed by hand are
+ * left out. Null when no heat pump from the catalog is on the quotation: the title is then written by hand.
+ */
+export function suggestQuotationTitle(rows: readonly QuoteRow[], products: readonly CatalogProduct[]): string | null {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const machines: CatalogProduct[] = [];
+  for (const row of rows) {
+    const product = row.productId ? byId.get(row.productId) : undefined;
+    if (!product || product.isSparePart || isPoolHeatPump(product) || machineCapacity(product) === null) continue;
+    if (!machines.some((m) => m.id === product.id)) machines.push(product);
+  }
+  if (machines.length === 0) return null;
+
+  // A machine is called by its size ("Commercial Heat Pump 23 kW"), even when its sheet says 23.3 kW.
+  const sizes = [...new Set(machines.map((m) => capacityInText(m.name) ?? (machineCapacity(m) as number)))];
+  const commercial = machines.every((m) => /\bcommercial\b/i.test(`${m.category ?? ""} ${m.name}`));
+  const cooling = machines.every((m) => isHeatingCoolingHeatPump(m));
+  return `${commercial ? "Commercial Offer" : "Offer"} – ${sizeList(sizes)} Heat Pump – (${cooling ? "Heating and Cooling System" : "Water Heating System"})`;
+}
+
+/**
+ * The columns of the printed table of items. With prices it has them all. Without prices it lists the items only, and
+ * keeps the quantity column only when some line is not for exactly one, so that a quantity is never lost.
+ */
+export function printedColumns(items: readonly { quantity: number }[], showPrices: boolean): { quantity: boolean; prices: boolean } {
+  if (showPrices) return { quantity: true, prices: true };
+  return { quantity: items.some((i) => i.quantity !== 1), prices: false };
 }
 
 /** The capacities the catalog's machines have, smallest first and each once: [7, 12, 21, 33, 52]. */

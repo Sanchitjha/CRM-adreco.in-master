@@ -12,6 +12,7 @@ import { formatINR } from "@/lib/utils";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import { loadPrintSheets } from "@/lib/quotation-sheets";
 import { machineSheetProductIds } from "@/lib/machine-sheets";
+import { printedColumns } from "@/lib/quotation-lines";
 import { PrintButton } from "@/components/print-button";
 import { ExtraSheets } from "@/components/quotations/extra-sheets";
 import { PointsList, SpecList } from "@/components/quotations/quotation-text";
@@ -42,6 +43,9 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
     installationCharge: Number(quote.installationCharge),
     transportCharge: Number(quote.transportCharge),
   });
+
+  // With prices off the table lists the items only (and keeps the quantity column only when a line is not for exactly one).
+  const columns = printedColumns(quote.items, quote.showPrices);
 
   const companyName = company?.tradeName || company?.legalName || "Adreco Engineering Pvt Ltd";
   const companyAddress = [company?.address, [company?.city, company?.state, company?.pincode].filter(Boolean).join(", ")]
@@ -84,6 +88,13 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
               `Ask an administrator to add ${missingOnLetterhead.length > 1 ? "them" : "it"} in Settings, Company profile.`
             )}
           </span>
+        </p>
+      )}
+
+      {!quote.showPrices && (
+        <p className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 print:hidden">
+          This copy prints without prices: it lists the items only. The prices are still on the quotation. To print them, turn off
+          “Print this quotation without prices” when you edit the quotation.
         </p>
       )}
 
@@ -137,15 +148,23 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
           </div>
         </section>
 
+        {quote.title && (
+          <h2 className="break-inside-avoid text-center text-base font-semibold text-slate-900">{quote.title}</h2>
+        )}
+
         <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[30rem] border-collapse text-sm print:min-w-0">
+        <table className={`w-full border-collapse text-sm print:min-w-0 ${columns.prices ? "min-w-[30rem]" : ""}`}>
           <thead>
             <tr className="border-y border-slate-300 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-600 print:bg-transparent">
               <th className="w-16 whitespace-nowrap px-2 py-2">Sl No.</th>
               <th className="px-2 py-2">Description</th>
-              <th className="w-16 px-2 py-2 text-right">Qty</th>
-              <th className="w-28 px-2 py-2 text-right">Unit price</th>
-              <th className="w-32 px-2 py-2 text-right">Amount</th>
+              {columns.quantity && <th className="w-16 px-2 py-2 text-right">Qty</th>}
+              {columns.prices && (
+                <>
+                  <th className="w-28 px-2 py-2 text-right">Unit price</th>
+                  <th className="w-32 px-2 py-2 text-right">Amount</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -156,34 +175,40 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
                   <span className="whitespace-pre-line">{item.description}</span>
                   <SpecList text={item.specification} />
                 </td>
-                <td className="px-2 py-2 text-right tabular-nums">{item.quantity}</td>
-                <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.unitPrice))}</td>
-                <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.lineTotal))}</td>
+                {columns.quantity && <td className="px-2 py-2 text-right tabular-nums">{item.quantity}</td>}
+                {columns.prices && (
+                  <>
+                    <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.unitPrice))}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{formatINR(Number(item.lineTotal))}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
         </div>
 
-        <section className="flex break-inside-avoid flex-col gap-4 sm:flex-row sm:justify-between print:flex-row print:justify-between">
-          <p className="max-w-xs text-xs text-slate-600">
-            <span className="font-semibold text-slate-700">Amount in words: </span>
-            {amountInWords(totals.grandTotal)}
-          </p>
-          <dl className="w-full max-w-xs space-y-1.5 text-sm">
-            <Line label="Subtotal" value={formatINR(totals.subtotal)} />
-            {totals.discountAmount > 0 && (
-              <Line label={`Discount (${Number(quote.discountPct)}%)`} value={`- ${formatINR(totals.discountAmount)}`} />
-            )}
-            {totals.installationCharge > 0 && <Line label="Installation" value={formatINR(totals.installationCharge)} />}
-            {totals.transportCharge > 0 && <Line label="Transport" value={formatINR(totals.transportCharge)} />}
-            <Line label={`GST (${Number(quote.gstPct)}%)`} value={formatINR(totals.gstAmount)} />
-            <div className="flex justify-between border-t-2 border-slate-800 pt-2 text-base font-bold">
-              <dt>Grand total</dt>
-              <dd className="tabular-nums">{formatINR(totals.grandTotal)}</dd>
-            </div>
-          </dl>
-        </section>
+        {columns.prices && (
+          <section className="flex break-inside-avoid flex-col gap-4 sm:flex-row sm:justify-between print:flex-row print:justify-between">
+            <p className="max-w-xs text-xs text-slate-600">
+              <span className="font-semibold text-slate-700">Amount in words: </span>
+              {amountInWords(totals.grandTotal)}
+            </p>
+            <dl className="w-full max-w-xs space-y-1.5 text-sm">
+              <Line label="Subtotal" value={formatINR(totals.subtotal)} />
+              {totals.discountAmount > 0 && (
+                <Line label={`Discount (${Number(quote.discountPct)}%)`} value={`- ${formatINR(totals.discountAmount)}`} />
+              )}
+              {totals.installationCharge > 0 && <Line label="Installation" value={formatINR(totals.installationCharge)} />}
+              {totals.transportCharge > 0 && <Line label="Transport" value={formatINR(totals.transportCharge)} />}
+              <Line label={`GST (${Number(quote.gstPct)}%)`} value={formatINR(totals.gstAmount)} />
+              <div className="flex justify-between border-t-2 border-slate-800 pt-2 text-base font-bold">
+                <dt>Grand total</dt>
+                <dd className="tabular-nums">{formatINR(totals.grandTotal)}</dd>
+              </div>
+            </dl>
+          </section>
+        )}
 
         {(quote.notes || quote.terms) && (
           <section className="space-y-3 border-t border-slate-200 pt-4">

@@ -72,6 +72,11 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
               {quote.lead.customerName} · Prepared {quote.createdAt.toLocaleDateString("en-IN")} by{" "}
               {quote.createdBy.name}
             </p>
+            {quote.title && (
+              <p className="mt-0.5 text-sm font-medium text-slate-700" data-testid="quote-title">
+                {quote.title}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -214,6 +219,11 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
             {quote.validUntil && (
               <p className="mt-4 text-xs text-slate-400">
                 Valid until {quote.validUntil.toLocaleDateString("en-IN")}
+              </p>
+            )}
+            {!quote.showPrices && (
+              <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" data-testid="no-prices-note">
+                The printed copy shows no prices: it lists the items only. The prices above stay on this quotation.
               </p>
             )}
           </SectionCard>

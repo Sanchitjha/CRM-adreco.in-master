@@ -138,7 +138,8 @@ describe("warrantyDates", () => {
 
   it("uses the model's usual period when the row gives none", () => {
     expect(warrantyDates(base, 24)).toEqual({ startsOn: "2023-03-15", endsOn: "2025-03-15" });
-    expect(warrantyDates(base, 0)).toEqual({ startsOn: "2023-03-15", endsOn: "2024-03-15" });
+    // A model with no period of its own gets the company's standard warranty, two years.
+    expect(warrantyDates(base, 0)).toEqual({ startsOn: "2023-03-15", endsOn: "2025-03-15" });
   });
 
   it("uses the row's period, or its exact end date, or no warranty at all", () => {

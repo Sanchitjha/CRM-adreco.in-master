@@ -10,7 +10,9 @@ import {
   parseCellNumber,
   parseMachineQuery,
   parsePastedRows,
+  printedColumns,
   stripEchoedFigures,
+  suggestQuotationTitle,
   type CatalogProduct,
   type QuoteRow,
 } from "@/lib/quotation-lines";
@@ -399,8 +401,99 @@ describe("adding a heat pump by its capacity", () => {
     it("lets typing the capacity find such a machine, and lists its capacity with the others", () => {
       expect(machinesByCapacity(unfilled, 40).map((p) => p.id)).toEqual(["a40"]);
       expect(machinesByCapacity(unfilled, 52).map((p) => p.id)).toEqual(["code52"]);
-      expect(machinesByCapacity(unfilled, 30)).toEqual([]);
+      // The capacity suggestions are the figures kept on the products, or the ones the names state when none was kept.
       expect(catalogCapacities(unfilled)).toEqual([7.5, 33, 40, 52]);
     });
+
+    it("finds a machine by the size its name states as well as by its exact capacity", () => {
+      // "Heat Pump 30 kW" has 33 kW kept on it: both are what somebody may type.
+      expect(machinesByCapacity(unfilled, 30).map((p) => p.id)).toEqual(["both"]);
+      expect(machinesByCapacity(unfilled, 33).map((p) => p.id)).toEqual(["both"]);
+      expect(machinesByCapacity(unfilled, 31)).toEqual([]);
+    });
+
+    it("finds a machine called 23 kW whose sheet says 23.3 kW by typing either", () => {
+      const sheet = [machine("c23", "Commercial Heat Pump 23 kW", 23.3), machine("c37", "Commercial Heat Pump 37 kW", 37)];
+      expect(machinesByCapacity(sheet, 23).map((p) => p.id)).toEqual(["c23"]);
+      expect(machinesByCapacity(sheet, 23.3).map((p) => p.id)).toEqual(["c23"]);
+      expect(machinesByCapacity(sheet, 37).map((p) => p.id)).toEqual(["c37"]);
+      expect(machinesByCapacity(sheet, 24)).toEqual([]);
+    });
+  });
+});
+
+describe("suggestQuotationTitle", () => {
+  const heatPump = (id: string, name: string, kw: number | null, extra: Partial<CatalogProduct> = {}): CatalogProduct => ({
+    id,
+    name,
+    modelCode: id.toUpperCase(),
+    isSparePart: false,
+    customerPrice: null,
+    heatingCapacityKw: kw,
+    category: "Commercial Heat Pump",
+    ...extra,
+  });
+  const line = (productId?: string): QuoteRow => ({ description: "A line", quantity: "1", unitPrice: "1000", ...(productId ? { productId } : {}) });
+  const catalog = [
+    heatPump("c47", "Commercial Heat Pump 47 kW", 47),
+    heatPump("c37", "Commercial Heat Pump 37 kW", 37),
+    heatPump("c23", "Commercial Heat Pump 23 kW", 23.3),
+    heatPump("d7", "Domestic Heat Pump 7 kW", 7, { category: "Domestic Heat Pump" }),
+    heatPump("hc88", "Heating and Cooling Heat Pump 88 kW", 88, { category: "Heat Pump Central Heating System" }),
+    heatPump("pool21", "Pool Heat Pump 21 kW", 21, { category: "Swimming Pool Heat Pump" }),
+    heatPump("tank", "Storage tank 1000 L", null),
+    heatPump("spare", "Compressor 40 kW", 40, { isSparePart: true }),
+  ];
+
+  it("is the company's title line for the heat pumps on the quotation, in the order of the lines", () => {
+    expect(suggestQuotationTitle([line("c47"), line("c37")], catalog)).toBe("Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)");
+    expect(suggestQuotationTitle([line("c37")], catalog)).toBe("Commercial Offer – 37 kW Heat Pump – (Water Heating System)");
+  });
+
+  it("lists three or more with commas and an ampersand, each size once", () => {
+    expect(suggestQuotationTitle([line("c47"), line("c37"), line("c23")], catalog)).toBe(
+      "Commercial Offer – 47 kW, 37 kW & 23 kW Heat Pump – (Water Heating System)",
+    );
+    // The same machine on two lines, or two machines of one size, give the size once.
+    expect(suggestQuotationTitle([line("c47"), line("c37"), line("c47")], catalog)).toBe("Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)");
+  });
+
+  it("calls a machine by the size in its name (23 kW), not by the 23.3 kW on its sheet", () => {
+    expect(suggestQuotationTitle([line("c23")], catalog)).toContain("23 kW Heat Pump");
+    expect(suggestQuotationTitle([line("c23")], catalog)).not.toContain("23.3");
+  });
+
+  it("says Offer, not Commercial Offer, when a machine on it is not a commercial one", () => {
+    expect(suggestQuotationTitle([line("c37"), line("d7")], catalog)).toBe("Offer – 37 kW & 7 kW Heat Pump – (Water Heating System)");
+  });
+
+  it("says Heating and Cooling when every machine heats and cools", () => {
+    expect(suggestQuotationTitle([line("hc88")], catalog)).toBe("Offer – 88 kW Heat Pump – (Heating and Cooling System)");
+    expect(suggestQuotationTitle([line("hc88"), line("c37")], catalog)).toContain("(Water Heating System)");
+  });
+
+  it("leaves out spare parts, pool heat pumps, other lines and lines typed by hand", () => {
+    expect(suggestQuotationTitle([line("tank"), line("spare"), line("pool21"), line(), line("c47")], catalog)).toBe(
+      "Commercial Offer – 47 kW Heat Pump – (Water Heating System)",
+    );
+  });
+
+  it("has nothing to suggest when no heat pump from the catalog is on the quotation", () => {
+    expect(suggestQuotationTitle([], catalog)).toBeNull();
+    expect(suggestQuotationTitle([line(), line("tank"), line("spare"), line("pool21")], catalog)).toBeNull();
+    expect(suggestQuotationTitle([line("gone")], catalog)).toBeNull();
+  });
+});
+
+describe("printedColumns", () => {
+  it("keeps every column when prices print", () => {
+    expect(printedColumns([{ quantity: 1 }, { quantity: 3 }], true)).toEqual({ quantity: true, prices: true });
+    expect(printedColumns([{ quantity: 1 }], true)).toEqual({ quantity: true, prices: true });
+  });
+
+  it("lists the items only when prices do not print, and keeps the quantity only when a line is not for exactly one", () => {
+    expect(printedColumns([{ quantity: 1 }, { quantity: 1 }], false)).toEqual({ quantity: false, prices: false });
+    expect(printedColumns([{ quantity: 1 }, { quantity: 2 }], false)).toEqual({ quantity: true, prices: false });
+    expect(printedColumns([], false)).toEqual({ quantity: false, prices: false });
   });
 });

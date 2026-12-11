@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Film, ImageOff, Trash2, Upload } from "lucide-react";
-import { confirmAttachment, removeAttachment, requestAttachmentUpload } from "@/app/(dashboard)/attachment-actions";
+import { removeAttachment } from "@/app/(dashboard)/attachment-actions";
+import { uploadAttachment } from "@/components/attachments/upload-file";
 import { ATTACHMENT_ACCEPT, MAX_SHEETS_PER_QUOTATION, SHEET_ACCEPT, formatBytes, type AttachmentKind } from "@/lib/attachments";
 
 export type AttachmentItem = {
@@ -58,18 +59,7 @@ export function AttachmentsView({
       const file = files[i];
       setStatus(`Sending ${i + 1} of ${files.length}: ${file.name}`);
       try {
-        const asked = await requestAttachmentUpload(entityType, entityId, file.name, file.type, file.size);
-        if (!asked.ok) throw new Error(asked.error);
-        const { ticket } = asked;
-        // The link is signed for exactly this content type, so the upload must send the same one.
-        const sent = await fetch(ticket.url, {
-          method: "PUT",
-          body: file,
-          headers: { "Content-Type": ticket.contentType },
-        });
-        if (!sent.ok) throw new Error("The file could not be sent to storage.");
-        const done = await confirmAttachment(entityType, entityId, ticket.id, ticket.key, ticket.fileName, ticket.contentType);
-        if (!done.ok) throw new Error(done.error);
+        await uploadAttachment(entityType, entityId, file);
       } catch (err) {
         failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed."}`);
       }

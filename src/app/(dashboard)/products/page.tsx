@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
-import { Package, Plus, Search } from "lucide-react";
+import { FileText, Package, Plus, Search } from "lucide-react";
 import { requireUser } from "@/lib/action-auth";
 import { prisma } from "@/lib/db";
 import { canManage, canSeePricing, canView } from "@/lib/rbac";
@@ -58,10 +58,16 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         description="A technical master for every heat-pump model and spare part."
         actions={
           canManage(user.role, "products") ? (
-            <Link href="/products/new" className="btn btn-primary">
-              <Plus className="size-4" />
-              New product
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/products/import-sheets" className="btn btn-secondary">
+                <FileText className="size-4" />
+                Add from specification sheets
+              </Link>
+              <Link href="/products/new" className="btn btn-primary">
+                <Plus className="size-4" />
+                New product
+              </Link>
+            </div>
           ) : undefined
         }
       />

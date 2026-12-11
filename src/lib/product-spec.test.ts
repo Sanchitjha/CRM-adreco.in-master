@@ -1,5 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { buildSpecification, capacityHint, capacityText, machineLineText, standardMachineLine } from "./product-spec";
+import {
+  buildSpecification,
+  capacityHint,
+  capacityText,
+  isHeatingCoolingHeatPump,
+  machineLineText,
+  standardMachineLine,
+} from "./product-spec";
+
+describe("the wording of a heat pump that heats and cools", () => {
+  // From the company's space heating quotation: "Supply of Air source heat pump, Heating and Cooling system with ...".
+  const head = "Supply of Air source heat pump, Heating and Cooling system with microprocessor controller along with necessary accessories";
+  const figures = { heatingCapacityKw: 88, inputPowerKw: 20.95, operatingRange: "-7°C to 43°C" };
+  const line = `${head} – Output: 88 kW, Input: 20.95 kW, working Temperature -7°C to 43°C`;
+
+  it("is used when the name or the category says heating and cooling, reversible, central heating or space heating", () => {
+    expect(standardMachineLine({ ...figures, name: "Heating and Cooling Heat Pump 88 kW" })).toBe(line);
+    expect(standardMachineLine({ ...figures, name: "Heating & Cooling Heat Pump 88 kW" })).toBe(line);
+    expect(standardMachineLine({ ...figures, category: "Heating/Cooling" })).toBe(line);
+    expect(standardMachineLine({ ...figures, name: "Reversible heat pump 88 kW" })).toBe(line);
+    expect(standardMachineLine({ ...figures, category: "Heat Pump Central Heating System" })).toBe(line);
+    expect(standardMachineLine({ ...figures, category: "Space heating" })).toBe(line);
+    expect(machineLineText({ ...figures, category: "Heat Pump Central Heating System" })).toBe(line);
+  });
+
+  it("is not used for a hot water machine, a pool heat pump or one that only heats", () => {
+    for (const product of [
+      { name: "Commercial Heat Pump 88 kW", category: "Commercial Heat Pump" },
+      { name: "Domestic Heat Pump 7 kW", category: "Domestic Heat Pump" },
+      { name: "EVI Heat Pump 37 kW", category: "EVI Heat Pump" },
+      { name: "Heating element 3 kW" },
+      {},
+    ]) {
+      expect(standardMachineLine({ ...figures, ...product })).toContain("Supply of Hot Water Air source heat pump, Hot water system");
+      expect(isHeatingCoolingHeatPump(product)).toBe(false);
+    }
+  });
+
+  it("keeps a swimming pool heat pump out of both wordings, and the product's own line over either", () => {
+    expect(machineLineText({ ...figures, name: "Reversible pool heat pump 88 kW" })).toBeNull();
+    expect(machineLineText({ ...figures, category: "Central heating", quotationLine: "Supply of our own wording" })).toBe("Supply of our own wording");
+  });
+});
 
 describe("standardMachineLine", () => {
   const head = "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories";

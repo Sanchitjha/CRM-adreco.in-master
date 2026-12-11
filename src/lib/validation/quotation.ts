@@ -35,6 +35,10 @@ export const createQuotationSchema = z.object({
   installationCharge: money,
   transportCharge: money,
   validUntil: z.string().trim().optional(),
+  /** The title line printed above the items, such as "Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)". */
+  title: z.string().trim().max(200, "The title can have at most 200 characters").optional(),
+  /** "0" prints the quotation without prices (the items only); "1", or nothing, prints them. */
+  showPrices: z.enum(["0", "1"]).optional(),
   notes: z.string().trim().optional(),
   terms: z.string().trim().optional(),
   itemsJson: z.string().min(1, "Add at least one line item"),

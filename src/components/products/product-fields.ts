@@ -1,5 +1,6 @@
 import type { Product } from "@prisma/client";
 import type { FieldDef } from "@/components/auto-form";
+import { DEFAULT_WARRANTY_MONTHS } from "@/lib/lifecycle";
 
 const num = (v: { toString(): string } | null | undefined): string | undefined => (v == null ? undefined : v.toString());
 
@@ -15,7 +16,9 @@ export function productFields(opts: {
 }): FieldDef[] {
   const p = opts.product;
   const categories = withCurrent(opts.categories, p?.category);
-  const warranties = withCurrent(opts.warrantyPeriods, p ? String(p.warrantyMonths) : null);
+  // The period a product has, or the company's standard for a new one, is always among the choices.
+  const startingWarranty = String(p ? p.warrantyMonths : DEFAULT_WARRANTY_MONTHS);
+  const warranties = withCurrent(opts.warrantyPeriods, startingWarranty);
 
   return [
     { name: "name", label: "Product name", required: true, defaultValue: p?.name, placeholder: "e.g. EVI Heat Pump 30 kW" },
@@ -53,7 +56,7 @@ export function productFields(opts: {
       kind: "select",
       name: "warrantyMonths",
       label: "Warranty period",
-      defaultValue: p ? String(p.warrantyMonths) : "12",
+      defaultValue: startingWarranty,
       options: warranties.map((w) => ({ value: w, label: `${w} months` })),
     },
     { name: "stockQty", label: "Stock on hand", kind: "number", min: 0, defaultValue: p?.stockQty ?? 0, hint: "For spare parts. Machines are counted from their serial numbers." },

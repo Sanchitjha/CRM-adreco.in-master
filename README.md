@@ -124,7 +124,12 @@ power and the operating range of the product page; a figure that is missing is l
 box replaces it with the company's own wording for that machine, over as many lines as needed (for a machine that heats and
 cools, say); leave it empty for the standard line. The standard line is about a hot water heat pump, so a spare part, a
 swimming pool heat pump (its category or name says *pool*) and a machine with no heating capacity have none: they are named
-by their name and model code unless a line was written for them.
+by their name and model code unless a line was written for them. A machine that heats and cools (its category or name says
+*heating and cooling* or *reversible*, or its category is *Heat Pump Central Heating System*) gets the company's other wording,
+the one in its space heating quotation: *Supply of Air source heat pump, Heating and Cooling system with microprocessor
+controller along with necessary accessories – Output: 88 kW, Input: 20.95 kW, working Temperature -7°C to 43°C*. A domestic
+or EVI machine gets the hot water line too, with its own figures, until the company sends its wording for it; that wording can
+be written on the product, in *Line on a quotation*.
 In *Add a heat pump by its capacity* a word may follow the capacity to choose between machines of one size: *37* offers the
 two 37 kW machines, *37 EVI* picks the EVI one (the words are looked for in the name, model code, series and category); when
 no machine of that size has the word, the machines of that size are offered.
@@ -133,6 +138,41 @@ no machine of that size has the word, the machines of that size are offered.
 a brochure (up to 10 sheets, 25 MB each). They are printed after the machines' specification sheets, in the order they were
 added, so Print / Save as PDF gives one document; the print page has a switch for the machines' sheets and another for the
 extra sheets. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
+
+**Adding machines from their specification sheets:** on the product catalog, *Add from specification sheets* (for whoever may
+manage products) takes several PDF sheets at once. The browser reads each sheet itself (the file is not sent anywhere for
+this) and fills in a machine: its name from the kind of machine and the size in the title (*Commercial Heat Pump 37 kW*,
+*EVI Heat Pump 37 kW*), the model code when the title has one in brackets (*ARC/PW/C/18*), the heating capacity, input power,
+COP, refrigerant, compressor and how many, heat exchanger and operating range, and the other facts (power supply, water flow,
+water connection, sound level, weight, size) in the description. The list is shown for looking over before anything is
+saved: every box can be changed; a sheet can be left out, or put on a machine already in the catalog instead (it replaces
+that machine's sheet and leaves its details alone), and a sheet whose machine seems to be there already says so. A figure the
+PDF broke (*1 8* for 18) is put right, checked against the capacity and the COP, and flagged for a look. A model code the sheet
+does not carry has to be typed; *Use the code pattern ARC/PW/C/<kW>* fills the blank ones of commercial machines in the
+pattern of the sheets that have a code, and nothing is made up otherwise. Pressing the button makes the machines (with the
+standard two-year warranty and no stock) and puts each sheet on its machine; a sheet that fails to upload can be tried again
+without making its machine twice. The reading is in `src/lib/spec-sheet-import.ts`.
+
+**A title line, and a quotation without prices:** a quotation can have a *Title line*, printed centred above the items.
+*Suggest from the machines* makes it from the heat pumps on the quotation in the company's words, *Commercial Offer – 47 kW &
+37 kW Heat Pump – (Water Heating System)* (*Offer* when a machine on it is not a commercial one, *(Heating and Cooling System)*
+when every machine heats and cools; each machine is called by the size in its name), and it can be changed or left empty.
+*Print this quotation without prices* makes the printed copy list the items only, as a scope of supply: the Sl No. and
+Description columns (and Qty when a line is for more than one), with no unit prices, amounts, totals or amount in words; the
+notes, terms, bank details and the machines' sheets still print. The prices stay on the quotation in the CRM, and switching
+the box off prints them again.
+
+**The company's terms are on every new quotation from the day this is deployed:** a database migration
+(`prisma/migrations/20261211090100_seed_standard_points`) saves Adreco's own Terms and Conditions, the suggested points
+above (the Note and 16 headings with 28 points), as the company's standard points, so nobody has to press *Fill with
+suggested points* and *Save* first. It does this only while the company has no standard points of its own (never saved,
+emptied, or only blanks): points an administrator has saved under Settings are left exactly as they are, and a company profile
+that has an address, logo and bank details keeps them. A quotation still keeps its own copy, so each point can be removed or
+changed on that quotation, and the administrator can change the standard list at any time under Settings.
+
+**The standard warranty:** a new product starts with 24 months, the two years the company's terms promise; a product that
+already exists keeps the period it has. A machine installed before the CRM whose model has no period of its own is counted as
+two years as well.
 
 **Standard points and specifications on a quotation:** under Settings, *Standard quotation points* holds the terms and
 conditions that every new quotation starts with. On the quotation form they are a numbered list of points: change any of
@@ -159,7 +199,8 @@ A quotation or the standard list can have up to 100 points and 30 headings. A nu
 headings too.
 
 The capacity is the *Heating capacity (kW)* on the product page or, when that is empty, the kW the machine's name or model code
-states. When a machine goes on a quotation a note says whether its points were added or it has none saved yet. An administrator
+states; a machine is also found by the size its name states, so *Commercial Heat Pump 23 kW* whose sheet says 23.3 kW is found
+by typing 23 or 23.3. When a machine goes on a quotation a note says whether its points were added or it has none saved yet. An administrator
 can also press *Save these as the standard points* on a quotation (new, or being changed): the points on the form become the ones
 every new quotation starts with, so a list typed or pasted once does not have to be typed again; other users are told where an
 administrator can do this.
@@ -177,8 +218,8 @@ form; what the client provides at the site is already in the standard points. Un
 gives every machine that has no points of its own that set in one click (machines that have points, and spare parts, are left
 alone), and on a quotation an administrator can load the terms while the company has no standard points yet. Loading only
 fills the box: the points are read, changed if the terms have changed since, and saved, and from then on they are the
-company's own points, changed in the same places as any others. Nothing reaches a quotation until an administrator has saved
-it. The suggested points are the text of the company's Terms and Conditions document word for word (one point for each of its
+company's own points, changed in the same places as any others. Nothing reaches a quotation until it is saved as the
+standard points (the one exception is the company's own terms, seeded once on deployment: see below). The suggested points are the text of the company's Terms and Conditions document word for word (one point for each of its
 paragraphs and numbered items, the one word "Contactor" put right where the document says "Contractor" beside an MCB), after the
 Note in the words of the company's own quotation; they are kept in `src/lib/starter-points.ts`. Pasting the whole document
 into a box (from Word, or from a PDF whose lines are cut at the edge of the page) gives the same headings and points: a
