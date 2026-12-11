@@ -24,6 +24,7 @@ export type PlainResult = { ok: true } | { ok: false; error: string };
 
 const LOG_ENTITY: Record<AttachmentEntityType, string> = {
   PRODUCT: "Product",
+  PRODUCT_SHEET: "Product",
   SITE_SURVEY: "SiteSurvey",
   INSTALLATION: "Installation",
   SERVICE_TICKET: "ServiceTicket",
@@ -50,7 +51,8 @@ export async function requestAttachmentUpload(
   const check = checkUpload({ fileName, contentType, size }, entityType);
   if (!check.ok) return check;
 
-  const existing = await prisma.attachment.count({ where: { entityType, entityId } });
+  // A machine has one specification sheet and a new one replaces it (see confirmAttachment), so it is never "full".
+  const existing = entityType === "PRODUCT_SHEET" ? 0 : await prisma.attachment.count({ where: { entityType, entityId } });
   const max = maxAttachmentsFor(entityType);
   if (existing >= max) {
     return {
@@ -109,12 +111,18 @@ export async function confirmAttachment(
     return { ok: true };
   }
 
+  // A machine has one specification sheet: the new one takes the place of the one before. (The old file stays in the
+  // bucket, as with any removed file, but nothing links to it any more.)
+  if (entityType === "PRODUCT_SHEET") {
+    await prisma.attachment.deleteMany({ where: { entityType, entityId, id: { not: id } } });
+  }
+
   await logActivity({
     userId: user.id,
     action: "ATTACHMENT_ADDED",
     entityType: LOG_ENTITY[entityType],
     entityId,
-    details: { fileName: safeFileName(fileName), kind: check.kind },
+    details: { fileName: safeFileName(fileName), kind: check.kind, ...(entityType === "PRODUCT_SHEET" ? { as: "specification sheet" } : {}) },
   });
   revalidatePath(attachmentPath(entityType, entityId));
   return { ok: true };

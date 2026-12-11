@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/dates";
 import { formatINR } from "@/lib/utils";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import { loadPrintSheets } from "@/lib/quotation-sheets";
+import { machineSheetProductIds } from "@/lib/machine-sheets";
 import { PrintButton } from "@/components/print-button";
 import { ExtraSheets } from "@/components/quotations/extra-sheets";
 import { PointsList, SpecList } from "@/components/quotations/quotation-text";
@@ -31,8 +32,8 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
   ]);
   if (!quote || !canSeeQuotation(role, userId, quote)) notFound();
 
-  // The terms and conditions, the technical specification and any other sheet added to the quotation print after it.
-  const sheets = await loadPrintSheets(quote.id);
+  // The specification sheet of each machine on the quotation, and then any sheet added to the quotation itself, print after it.
+  const sheets = await loadPrintSheets(quote.id, machineSheetProductIds(quote.items));
 
   const totals = computeQuoteTotals({
     items: quote.items.map((i) => ({ quantity: i.quantity, unitPrice: Number(i.unitPrice) })),

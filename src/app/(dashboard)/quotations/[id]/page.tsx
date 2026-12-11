@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, FileText, ExternalLink, ClipboardCheck, Pencil, Printer, ShoppingCart } from "lucide-react";
+import { ArrowLeft, FileText, FileStack, ExternalLink, ClipboardCheck, Pencil, Printer, ShoppingCart } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { canAccessQuotations, canManage, canView as canViewModule } from "@/lib/rbac";
 import { canEditQuotation, canSeeQuotation } from "@/lib/scope";
 import { formatINR } from "@/lib/utils";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
+import { machineSheetProductIds } from "@/lib/machine-sheets";
+import { loadMachineSheetStatuses } from "@/lib/quotation-sheets";
 import { SectionCard, Avatar } from "@/components/ui";
 import { AttachmentsPanel } from "@/components/attachments/attachments-panel";
 import { QuoteStatusBadge } from "@/components/quotations/quote-status-badge";
@@ -40,6 +42,9 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
   if (!canSeeQuotation(role, userId, quote)) notFound();
 
   const canEdit = canEditQuotation(role, userId, quote);
+  // The machines on the quotation and whether each has a specification sheet to print after it.
+  const machines = await loadMachineSheetStatuses(machineSheetProductIds(quote.items));
+  const canOpenProducts = canViewModule(role, "products");
 
   const discountPct = Number(quote.discountPct);
   const gstPct = Number(quote.gstPct);
@@ -151,11 +156,44 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
             </div>
           )}
 
+          {machines.length > 0 && (
+            <SectionCard
+              title="Specification sheets of the machines"
+              description="The sheet of each machine on this quotation prints after it (Print / PDF), before any extra sheet. A machine's sheet is kept on its product page."
+              icon={FileStack}
+              bodyClassName="p-0"
+            >
+              <ul className="divide-y divide-[var(--border)]" data-testid="machine-sheets">
+                {machines.map((m) => (
+                  <li key={m.productId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-800">
+                        {m.name} <span className="font-mono text-xs text-slate-400">{m.modelCode}</span>
+                      </p>
+                      {m.fileName ? (
+                        <p className="text-xs text-emerald-700">Sheet: {m.fileName}. It prints after the quotation.</p>
+                      ) : m.isSparePart ? (
+                        <p className="text-xs text-slate-400">No sheet for this item.</p>
+                      ) : (
+                        <p className="text-xs text-amber-700">No specification sheet yet, so nothing prints for this machine.</p>
+                      )}
+                    </div>
+                    {canOpenProducts && (
+                      <Link href={`/products/${m.productId}`} className="btn btn-secondary btn-sm">
+                        {m.fileName ? "Open the machine" : "Add the sheet"}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+
           <AttachmentsPanel
             entityType="QUOTATION"
             entityId={quote.id}
             variant="sheets"
-            description="Add your terms and conditions sheet and the technical specification sheet of the heat pump. They print after the quotation (Print / PDF), in the order shown."
+            description="Other sheets that should print after the quotation, such as a drawing or a brochure. They come after the machines' specification sheets, in the order shown."
           />
         </div>
 

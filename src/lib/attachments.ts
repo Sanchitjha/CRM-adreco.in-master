@@ -3,12 +3,14 @@
  * rules only (what may be uploaded, how big, where it is stored, who may do what); the database and S3 calls live in
  * src/app/(dashboard)/attachment-actions.ts.
  *
- * A quotation's files are its "extra sheets" (terms and conditions, the technical specification of the heat pump).
- * They are printed after the quotation, so they are limited to what a browser can put on a page: a PDF or a picture.
+ * A quotation's files are its "extra sheets" (terms and conditions, a drawing, a brochure). A machine's own specification
+ * sheet (PRODUCT_SHEET, at most one: the technical specification PDF of that machine) is printed after every quotation the
+ * machine is on. Both are printed after the quotation, so they are limited to what a browser can put on a page: a PDF or
+ * a picture.
  */
 import type { Role } from "@prisma/client";
 
-export const ATTACHMENT_ENTITIES = ["PRODUCT", "SITE_SURVEY", "INSTALLATION", "SERVICE_TICKET", "QUOTATION"] as const;
+export const ATTACHMENT_ENTITIES = ["PRODUCT", "PRODUCT_SHEET", "SITE_SURVEY", "INSTALLATION", "SERVICE_TICKET", "QUOTATION"] as const;
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITIES)[number];
 
 export function isAttachmentEntity(value: unknown): value is AttachmentEntityType {
@@ -33,7 +35,16 @@ export const MAX_ATTACHMENTS_PER_ITEM = 60;
 export const MAX_SHEETS_PER_QUOTATION = 10;
 
 export function maxAttachmentsFor(entityType: AttachmentEntityType): number {
+  if (entityType === "PRODUCT_SHEET") return 1;
   return entityType === "QUOTATION" ? MAX_SHEETS_PER_QUOTATION : MAX_ATTACHMENTS_PER_ITEM;
+}
+
+/**
+ * Whether what is attached is printed on a page of a quotation, and so must be something a browser can print. A machine
+ * has one specification sheet: adding another replaces the first, so it is never refused for there being one already.
+ */
+export function isPrintedSheet(entityType: AttachmentEntityType): boolean {
+  return entityType === "QUOTATION" || entityType === "PRODUCT_SHEET";
 }
 
 /** What a browser can show on a printed page. (No HEIC photos, no videos, no Office files: they cannot be printed.) */
@@ -106,7 +117,7 @@ export function kindOfContentType(contentType: string): AttachmentKind | null {
 
 export type UploadCheck = { ok: true; contentType: string; kind: AttachmentKind } | { ok: false; error: string };
 
-/** `entityType` narrows what is allowed: an extra sheet of a quotation must be something that can be printed. */
+/** `entityType` narrows what is allowed: a sheet that is printed with a quotation must be something that can be printed. */
 export function checkUpload(
   input: { fileName: string; contentType: string | undefined; size: number },
   entityType?: AttachmentEntityType,
@@ -116,10 +127,10 @@ export function checkUpload(
   if (!contentType || !kind) {
     return { ok: false, error: "That kind of file is not allowed. Use a photo, a video, a PDF or an Office document." };
   }
-  if (entityType === "QUOTATION" && !sheetKindOf(contentType)) {
+  if (entityType && isPrintedSheet(entityType) && !sheetKindOf(contentType)) {
     return {
       ok: false,
-      error: "An extra sheet must be a PDF or a picture (JPG, PNG, WebP or GIF) so that it can be printed. Save a Word or Excel file as a PDF first.",
+      error: `${entityType === "PRODUCT_SHEET" ? "A specification sheet" : "An extra sheet"} must be a PDF or a picture (JPG, PNG, WebP or GIF) so that it can be printed. Save a Word or Excel file as a PDF first.`,
     };
   }
   if (!Number.isFinite(input.size) || input.size <= 0) return { ok: false, error: "That file is empty." };
@@ -162,6 +173,7 @@ export function keyBelongsTo(key: string, entityType: AttachmentEntityType, enti
 export function attachmentPath(entityType: AttachmentEntityType, entityId: string): string {
   switch (entityType) {
     case "PRODUCT":
+    case "PRODUCT_SHEET":
       return `/products/${entityId}`;
     case "SITE_SURVEY":
       return `/surveys/${entityId}`;
@@ -204,6 +216,7 @@ export function attachmentRights(entityType: AttachmentEntityType, f: Attachment
 
   switch (entityType) {
     case "PRODUCT":
+    case "PRODUCT_SHEET":
       return { view: true, upload: f.moduleManage, removeAny: f.moduleManage };
     case "QUOTATION":
       // Whoever may edit the quotation (and it has not become a sales order) may add and remove its extra sheets.

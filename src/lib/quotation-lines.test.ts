@@ -8,6 +8,7 @@ import {
   machinesByCapacity,
   parseCapacity,
   parseCellNumber,
+  parseMachineQuery,
   parsePastedRows,
   stripEchoedFigures,
   type CatalogProduct,
@@ -36,13 +37,58 @@ describe("catalogLineDescription", () => {
   it("shows the name with the model code", () => {
     expect(catalogLineDescription(evi)).toBe("EVI Heat Pump 30 kW (EVI-30)");
   });
+
+  it("shows the line the product makes on a quotation when it has one", () => {
+    const line = "Supply of Hot Water Air source heat pump – Output: 30 kW, Input: 7.1 kW";
+    expect(catalogLineDescription({ ...evi, line })).toBe(line);
+    expect(catalogLineDescription({ ...evi, line: `  ${line}\n` })).toBe(line);
+  });
+
+  it("falls back to the name and model code when the line is empty", () => {
+    expect(catalogLineDescription({ ...evi, line: "" })).toBe("EVI Heat Pump 30 kW (EVI-30)");
+    expect(catalogLineDescription({ ...evi, line: "  " })).toBe("EVI Heat Pump 30 kW (EVI-30)");
+  });
 });
 
 describe("addCatalogLine", () => {
   it("fills the untouched starting row with the product and its customer price", () => {
     expect(addCatalogLine([blank], evi)).toEqual([
-      { description: "EVI Heat Pump 30 kW (EVI-30)", quantity: "1", unitPrice: "325000" },
+      { description: "EVI Heat Pump 30 kW (EVI-30)", quantity: "1", unitPrice: "325000", productId: "p1" },
     ]);
+  });
+
+  it("remembers the product the line was made from, so that its specification sheet can print", () => {
+    expect(addCatalogLine([blank], evi)[0].productId).toBe("p1");
+    expect(addCatalogLine([blank], compressor)[0].productId).toBe("p2");
+  });
+
+  it("writes the product's own line as the description", () => {
+    const line = "Supply of Hot Water Air source heat pump – Output: 30 kW";
+    const rows = addCatalogLine([blank], { ...evi, line });
+    expect(rows[0].description).toBe(line);
+    expect(rows[0].productId).toBe("p1");
+  });
+
+  it("adds one more unit to the line of the same product even when the text was edited", () => {
+    const first = addCatalogLine([blank], evi).map((r) => ({ ...r, description: "EVI heat pump, rooftop, with extras" }));
+    const rows = addCatalogLine(first, evi);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity).toBe("2");
+  });
+
+  it("keeps two machines with the same wording on two lines", () => {
+    const line = "Supply of Hot Water Air source heat pump – Output: 37 kW, Input: 8.9 kW";
+    const commercial: CatalogProduct = { ...evi, id: "c37", name: "Commercial 37 kW", modelCode: "C-37", line };
+    const evi37: CatalogProduct = { ...evi, id: "e37", name: "EVI 37 kW", modelCode: "E-37", line };
+    const rows = addCatalogLine(addCatalogLine([blank], commercial), evi37);
+    expect(rows.map((r) => r.productId)).toEqual(["c37", "e37"]);
+  });
+
+  it("recognises a line typed by hand, which has no product, by its text", () => {
+    const typed: QuoteRow = { description: "EVI Heat Pump 30 kW (EVI-30)", quantity: "1", unitPrice: "1" };
+    const rows = addCatalogLine([typed], evi);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity).toBe("2");
   });
 
   it("keeps decimals in the price", () => {
@@ -274,6 +320,54 @@ describe("adding a heat pump by its capacity", () => {
   it("lists the capacities the catalog has, smallest first and each once", () => {
     expect(catalogCapacities(catalog)).toEqual([7.5, 33, 37]);
     expect(catalogCapacities([])).toEqual([]);
+  });
+
+  describe("the capacity box with a word next to the capacity", () => {
+    it("reads a capacity alone as before, with no words", () => {
+      expect(parseMachineQuery("37")).toEqual({ kw: 37, words: [] });
+      expect(parseMachineQuery(" 37 kW ")).toEqual({ kw: 37, words: [] });
+      expect(parseMachineQuery("37kw")).toEqual({ kw: 37, words: [] });
+      expect(parseMachineQuery("7,5")).toEqual({ kw: 7.5, words: [] });
+      expect(parseMachineQuery("7.5 KW")).toEqual({ kw: 7.5, words: [] });
+    });
+
+    it("reads the words that say which machine of that capacity, wherever they stand", () => {
+      expect(parseMachineQuery("37 EVI")).toEqual({ kw: 37, words: ["evi"] });
+      expect(parseMachineQuery("37 kW EVI")).toEqual({ kw: 37, words: ["evi"] });
+      expect(parseMachineQuery("37kw evi")).toEqual({ kw: 37, words: ["evi"] });
+      expect(parseMachineQuery("EVI 37")).toEqual({ kw: 37, words: ["evi"] });
+      expect(parseMachineQuery("evi 37 kW")).toEqual({ kw: 37, words: ["evi"] });
+      expect(parseMachineQuery("37 kW commercial heat pump")).toEqual({ kw: 37, words: ["commercial", "heat", "pump"] });
+    });
+
+    it("has no capacity in words alone, in a sign, or in zero", () => {
+      for (const text of ["", "  ", "abc", "evi", "0", "-5", "kW", "evi kW"]) expect(parseMachineQuery(text), text).toBeNull();
+    });
+
+    it("finds the machine of that capacity that mentions the word, in its name, code, series or category", () => {
+      const sized = (id: string, name: string, extra: Partial<CatalogProduct> = {}): CatalogProduct => ({
+        id,
+        name,
+        modelCode: id.toUpperCase(),
+        isSparePart: false,
+        customerPrice: 1000,
+        heatingCapacityKw: 37,
+        ...extra,
+      });
+      const both = [
+        sized("c37", "Commercial Heat Pump 37 kW", { series: "Commercial" }),
+        sized("e37", "Heat Pump 37 kW", { series: "EVI", category: "Low temperature" }),
+        sized("d37", "Heat Pump 37 kW (Domestic)", { modelCode: "ARC-D-37" }),
+      ];
+      expect(machinesByCapacity(both, 37).map((p) => p.id)).toEqual(["c37", "e37", "d37"]);
+      expect(machinesByCapacity(both, 37, ["evi"]).map((p) => p.id)).toEqual(["e37"]);
+      expect(machinesByCapacity(both, 37, ["commercial"]).map((p) => p.id)).toEqual(["c37"]);
+      expect(machinesByCapacity(both, 37, ["domestic"]).map((p) => p.id)).toEqual(["d37"]);
+      expect(machinesByCapacity(both, 37, ["low", "temperature"]).map((p) => p.id)).toEqual(["e37"]);
+      expect(machinesByCapacity(both, 37, ["evi", "commercial"])).toEqual([]);
+      expect(machinesByCapacity(both, 37, ["pool"])).toEqual([]);
+      expect(machinesByCapacity(both, 40, ["evi"])).toEqual([]);
+    });
   });
 
   describe("a machine whose capacity was never filled in", () => {

@@ -37,6 +37,8 @@ function productData(d: ReturnType<typeof productSchema.parse>) {
     datasheetUrl: textOrNull(d.datasheetUrl),
     // The points this machine brings to a quotation, tidied the way a quotation's own points are (see lib/quotation-points).
     quotationPoints: pointsText(pointRows(d.quotationPoints)) || null,
+    // The line this machine makes on a quotation, kept with its line breaks; empty means the standard wording.
+    quotationLine: textOrNull(d.quotationLine?.replace(/\r\n?/g, "\n")),
   };
 }
 

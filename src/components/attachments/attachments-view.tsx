@@ -18,6 +18,12 @@ export type AttachmentItem = {
   canRemove: boolean;
 };
 
+/**
+ * "gallery": photos, videos and files. "sheets": the extra sheets of a quotation, a numbered list in printing order
+ * (PDF or pictures only). "sheet": the one specification sheet of a machine (PDF or picture), which a new file replaces.
+ */
+export type AttachmentVariant = "gallery" | "sheets" | "sheet";
+
 export function AttachmentsView({
   entityType,
   entityId,
@@ -31,10 +37,11 @@ export function AttachmentsView({
   items: AttachmentItem[];
   canUpload: boolean;
   storageReady: boolean;
-  /** "sheets": the extra sheets of a quotation, a numbered list in printing order (PDF or pictures only). */
-  variant?: "gallery" | "sheets";
+  variant?: AttachmentVariant;
 }) {
   const sheets = variant === "sheets";
+  const single = variant === "sheet";
+  const listed = sheets || single;
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -81,7 +88,10 @@ export function AttachmentsView({
   }
 
   function remove(item: AttachmentItem) {
-    if (!window.confirm(`Remove "${item.fileName}" from this list?`)) return;
+    const question = single
+      ? `Remove the specification sheet "${item.fileName}"? Quotations with this machine will print without it until a new one is added.`
+      : `Remove "${item.fileName}" from this list?`;
+    if (!window.confirm(question)) return;
     startRemoving(async () => {
       const result = await removeAttachment(item.id);
       if (!result.ok) setProblems([result.error]);
@@ -98,21 +108,31 @@ export function AttachmentsView({
         <div className="flex flex-wrap items-center gap-3">
           <label className={`btn btn-secondary btn-sm ${busy || !storageReady ? "pointer-events-none opacity-60" : "cursor-pointer"}`}>
             <Upload className="size-3.5" />
-            {busy ? "Uploading…" : sheets ? "Add a sheet (PDF or picture)" : "Add photos, videos or files"}
+            {busy
+              ? "Uploading…"
+              : single
+                ? items.length > 0
+                  ? "Replace the sheet (PDF or picture)"
+                  : "Add the sheet (PDF or picture)"
+                : sheets
+                  ? "Add a sheet (PDF or picture)"
+                  : "Add photos, videos or files"}
             <input
               ref={input}
               type="file"
-              multiple
-              accept={sheets ? SHEET_ACCEPT : ATTACHMENT_ACCEPT}
+              multiple={!single}
+              accept={listed ? SHEET_ACCEPT : ATTACHMENT_ACCEPT}
               className="hidden"
               disabled={busy || !storageReady}
               onChange={onPick}
             />
           </label>
           <span className="text-xs text-slate-400">
-            {sheets
-              ? `PDF, JPG, PNG, WebP or GIF, up to 25 MB each; up to ${MAX_SHEETS_PER_QUOTATION} sheets.`
-              : "Photos up to 15 MB, videos up to 300 MB, documents up to 25 MB."}
+            {single
+              ? "PDF, JPG, PNG, WebP or GIF, up to 25 MB. A new file replaces the one before."
+              : sheets
+                ? `PDF, JPG, PNG, WebP or GIF, up to 25 MB each; up to ${MAX_SHEETS_PER_QUOTATION} sheets.`
+                : "Photos up to 15 MB, videos up to 300 MB, documents up to 25 MB."}
           </span>
         </div>
       )}
@@ -132,12 +152,14 @@ export function AttachmentsView({
 
       {items.length === 0 ? (
         <p className="text-sm text-slate-400">
-          {sheets
-            ? "No extra sheets yet. Add the terms and conditions, or the technical specification sheet of the heat pump."
-            : "Nothing added yet."}
+          {single
+            ? "No specification sheet yet. Add it, and it prints after every quotation this machine is on."
+            : sheets
+              ? "No extra sheets yet. Add a drawing, a brochure or any other sheet that should print after this quotation. The specification sheet of each machine on it prints by itself."
+              : "Nothing added yet."}
         </p>
-      ) : sheets ? (
-        <SheetList items={items} onRemove={remove} disabled={removing} />
+      ) : listed ? (
+        <SheetList items={items} onRemove={remove} disabled={removing} numbered={sheets} />
       ) : (
         <>
           {photosAndVideos.length > 0 && (
@@ -184,23 +206,27 @@ function meta(item: AttachmentItem): string {
   return `${formatBytes(item.size)} · ${item.uploadedByName} · ${new Date(item.createdAt).toLocaleDateString("en-IN")}`;
 }
 
-/** The extra sheets of a quotation, numbered in the order they print (the order they were added). */
+/** The extra sheets of a quotation, numbered in the order they print (the order they were added); a machine's one sheet has no number. */
 function SheetList({
   items,
   onRemove,
   disabled,
+  numbered,
 }: {
   items: AttachmentItem[];
   onRemove: (item: AttachmentItem) => void;
   disabled: boolean;
+  numbered: boolean;
 }) {
   return (
     <ol className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
       {items.map((item, index) => (
         <li key={item.id} className="flex items-center gap-3 px-3 py-2.5">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-            {index + 1}
-          </span>
+          {numbered && (
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+              {index + 1}
+            </span>
+          )}
           <SheetThumb item={item} />
           <div className="min-w-0 flex-1">
             {item.url ? (

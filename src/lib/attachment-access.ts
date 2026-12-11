@@ -17,7 +17,9 @@ export async function loadAttachmentRights(
   let facts: AttachmentFacts | null = null;
 
   switch (entityType) {
-    case "PRODUCT": {
+    case "PRODUCT":
+    case "PRODUCT_SHEET": {
+      // A machine's specification sheet follows the rules of the machine's own page.
       const found = await prisma.product.findUnique({ where: { id: entityId }, select: { id: true } });
       if (found) {
         facts = {

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Boxes, IndianRupee, ListChecks, Pencil, Plus, ScanBarcode, Wrench } from "lucide-react";
+import { Boxes, FileText, IndianRupee, ListChecks, Pencil, Plus, ScanBarcode, Wrench } from "lucide-react";
 import { requireUser } from "@/lib/action-auth";
 import { prisma } from "@/lib/db";
+import { machineLineText } from "@/lib/product-spec";
 import { canManage, canSeePricing, canView } from "@/lib/rbac";
 import { SERIAL_STATUS } from "@/lib/statuses";
 import { formatINR } from "@/lib/utils";
@@ -35,6 +36,9 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const manage = canManage(user.role, "products");
   const showPricing = canSeePricing(user.role);
   const totalUnits = unitCounts.reduce((sum, u) => sum + u._count._all, 0);
+  // The line this product makes on a quotation: the wording saved on it, or the standard one worked out from its details.
+  const quotationLine = machineLineText(product);
+  const ownLine = !!product.quotationLine?.trim();
 
   return (
     <div className="space-y-6">
@@ -99,6 +103,31 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
               <p className="mt-4 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{product.description}</p>
             )}
           </SectionCard>
+
+          {(quotationLine || !product.isSparePart) && (
+            <SectionCard
+              title="Line on a quotation"
+              description={
+                ownLine
+                  ? "The wording saved on this product"
+                  : quotationLine
+                    ? "The standard wording, worked out from the capacity, input power and operating range. Edit the product to write your own."
+                    : "There is no standard wording for this product (it needs a heating capacity, and is not used for swimming pool heat pumps), so its line is its name and model code. Edit the product to write your own."
+              }
+              icon={FileText}
+            >
+              <p className="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700" data-testid="quotation-line">
+                {quotationLine ?? `${product.name} (${product.modelCode})`}
+              </p>
+            </SectionCard>
+          )}
+
+          <AttachmentsPanel
+            entityType="PRODUCT_SHEET"
+            entityId={product.id}
+            variant="sheet"
+            description="The technical sheet of this product, a PDF or a picture. It prints after every quotation this product is on."
+          />
 
           {product.quotationPoints && (
             <SectionCard
