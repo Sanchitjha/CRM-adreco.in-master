@@ -3,6 +3,7 @@ import {
   addMonthsUtc,
   amcState,
   buildVisitSchedule,
+  DEFAULT_WARRANTY_MONTHS,
   daysBetween,
   dealerIncentive,
   isInWarranty,
@@ -46,8 +47,9 @@ describe("warranty", () => {
     expect(iso(warrantyEndsOn(d("2026-02-10"), 24))).toBe("2028-02-10");
   });
 
-  it("falls back to twelve months when the product has none", () => {
-    expect(iso(warrantyEndsOn(d("2026-02-10"), 0))).toBe("2027-02-10");
+  it("falls back to the company's standard two years when the product has none", () => {
+    expect(DEFAULT_WARRANTY_MONTHS).toBe(24);
+    expect(iso(warrantyEndsOn(d("2026-02-10"), 0))).toBe("2028-02-10");
   });
 
   it("classifies a warranty by days remaining", () => {

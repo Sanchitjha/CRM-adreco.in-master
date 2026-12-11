@@ -145,6 +145,8 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
       subtotal: totals.subtotal,
       grandTotal: totals.grandTotal,
       validUntil: data.validUntil ? new Date(data.validUntil) : null,
+      title: data.title || null,
+      showPrices: data.showPrices !== "0",
       notes: data.notes || null,
       terms: termsOrNull(data.terms),
       items: {
@@ -231,6 +233,8 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
         subtotal: totals.subtotal,
         grandTotal: totals.grandTotal,
         validUntil: data.validUntil ? new Date(data.validUntil) : null,
+        title: data.title || null,
+        showPrices: data.showPrices !== "0",
         notes: data.notes || null,
         terms: termsOrNull(data.terms),
         items: {

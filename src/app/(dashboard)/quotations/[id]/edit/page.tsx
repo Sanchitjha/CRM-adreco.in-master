@@ -41,6 +41,8 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
     gstPct: String(Number(quote.gstPct)),
     installationCharge: money(quote.installationCharge),
     transportCharge: money(quote.transportCharge),
+    title: quote.title ?? "",
+    showPrices: quote.showPrices,
     notes: quote.notes ?? "",
     terms: quote.terms ?? "",
     rows: quote.items.map((i) => ({

@@ -7,7 +7,12 @@
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
-export const DEFAULT_WARRANTY_MONTHS = 12;
+/**
+ * The company's standard warranty, in months: two years, as its terms and conditions say ("Two-year warranty against any
+ * manufacturing defects only from the date of delivery"). A new product starts with it, and so does a machine installed
+ * before the CRM whose model has no warranty period of its own.
+ */
+export const DEFAULT_WARRANTY_MONTHS = 24;
 export const EXPIRING_SOON_DAYS = 30;
 /** AMC renewal reminders fire at these many days before the contract ends. */
 export const RENEWAL_REMINDER_DAYS = [60, 30, 7] as const;

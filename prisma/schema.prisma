@@ -327,6 +327,11 @@ model Quotation {
   subtotal           Decimal     @default(0) @db.Decimal(12, 2)
   grandTotal         Decimal     @default(0) @db.Decimal(12, 2)
   validUntil         DateTime?
+  /// The title line printed above the items ("Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)"). Optional.
+  title              String?
+  /// Whether the printed quotation shows prices (the unit price and amount of each line and the totals). Off, it lists the
+  /// items only, as a scope of supply. The prices stay on the quotation in the CRM either way.
+  showPrices         Boolean     @default(true)
   notes              String?
   terms              String?
   createdAt          DateTime    @default(now())
@@ -665,7 +670,8 @@ model Product {
   compressor        String?
   operatingRange    String?
   heatExchanger     String?
-  warrantyMonths    Int      @default(12)
+  // The company's standard warranty is two years (its terms and conditions say so), so a new product starts at 24 months.
+  warrantyMonths    Int      @default(24)
 
   dealerPrice   Decimal? @db.Decimal(12, 2)
   customerPrice Decimal? @db.Decimal(12, 2)
