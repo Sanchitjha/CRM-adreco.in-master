@@ -143,8 +143,10 @@ every new quotation starts with, so a list typed or pasted once does not have to
 administrator can do this.
 
 **Suggested points to start from:** nobody has to type a whole set of terms. Under Settings, *Standard quotation points* has a
-*Fill with suggested points* button that loads Adreco's standard Terms and Conditions into the list, heading by heading as in
-the company's document: payment terms, advance payment and payment delay, validity, response time, resolution time, delivery
+*Fill with suggested points* button that loads the Note that closes Adreco's quotations (what the client takes care of:
+unloading and placing, transport, civil work, the plumbing line for fan coil units, and the installation engineers' stay and
+food) and Adreco's standard Terms and Conditions into the list, heading by heading as in the company's documents: payment
+terms, advance payment and payment delay, validity, response time, resolution time, delivery
 terms, force majeure, legal jurisdiction, warranty terms, AMC terms, water hardness, the T&C acceptance clause, the
 installation, testing and commissioning visit, then the scope of work for the client and Adreco's own scope of work. A
 product's *Points on a quotation* has the same button: it fills in the notes that belong to that machine alone (the load its
@@ -154,8 +156,15 @@ gives every machine that has no points of its own that set in one click (machine
 alone), and on a quotation an administrator can load the terms while the company has no standard points yet. Loading only
 fills the box: the points are read, changed if the terms have changed since, and saved, and from then on they are the
 company's own points, changed in the same places as any others. Nothing reaches a quotation until an administrator has saved
-it. The suggested points are the text of the company's Terms and Conditions document word for word, one point for each of its
-paragraphs and numbered items; they are kept in `src/lib/starter-points.ts`.
+it. The suggested points are the text of the company's Terms and Conditions document word for word (one point for each of its
+paragraphs and numbered items, the one word "Contactor" put right where the document says "Contractor" beside an MCB), after the
+Note in the words of the company's own quotation; they are kept in `src/lib/starter-points.ts`. Pasting the whole document
+into a box (from Word, or from a PDF whose lines are cut at the edge of the page) gives the same headings and points: a
+numbered title with its paragraph under it, a title that leads a numbered list, a number run into its words ("8.Legal
+Jurisdiction") and a numbered item's second paragraph are read as the document means them (its title line comes in as a
+heading with nothing under it, which one click removes), and a line cut at the edge of the page is put back with the rest of its
+paragraph when it goes on in lower case or stops on a word that needs another after it. A heading with a single point under it prints that point as a plain
+paragraph, as the document does; the items table on a printed quotation heads its first column *Sl No.*
 
 **Where a lead is, and what it is worth:** a lead keeps the address that came with the enquiry and, separately, the
 *exact site address*, which is edited under *Site location* on the lead page (new installation jobs and sales orders start

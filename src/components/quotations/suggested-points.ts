@@ -6,18 +6,18 @@ import type { SuggestedPoints } from "@/components/quotations/points-editor";
  * reads it, changes what differs from their own terms and saves, and from then on the points are the company's own.
  */
 
-/** Under Settings: Adreco's standard Terms and Conditions, with the scope of work for the client and for Adreco. */
+/** Under Settings: the Note of Adreco's quotations and its standard Terms and Conditions, with the scope of work for the client and for Adreco. */
 export const SUGGESTED_STANDARD_POINTS: SuggestedPoints = {
   label: "Fill with suggested points",
   rows: () => starterStandardPoints(),
-  note: "These are Adreco's standard Terms and Conditions: the 13 terms, the scope of work for the client and our own scope of work. Read them, change anything that has changed since, then press Save standard points.",
+  note: "These are Adreco's standard Terms and Conditions: the Note that closes its quotations, the 13 terms, the scope of work for the client and our own scope of work. Read them, change anything that has changed since, then press Save standard points.",
 };
 
 /** On a quotation, for an administrator while the company has no standard points yet: the same terms, then saved from the form. */
 export const SUGGESTED_FOR_QUOTATION: SuggestedPoints = {
   label: "Fill with suggested points",
   rows: () => starterStandardPoints(),
-  note: "These are Adreco's standard Terms and Conditions: the 13 terms, the scope of work for the client and our own scope of work. Read them and change anything that has changed since. Press Save these as the standard points to keep them for every new quotation.",
+  note: "These are Adreco's standard Terms and Conditions: the Note that closes its quotations, the 13 terms, the scope of work for the client and our own scope of work. Read them and change anything that has changed since. Press Save these as the standard points to keep them for every new quotation.",
 };
 
 /**

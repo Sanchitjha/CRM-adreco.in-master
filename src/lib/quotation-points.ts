@@ -138,10 +138,11 @@ export function pointSections(rows: readonly PointRow[]): PointSection[] {
 
 /**
  * A mark in front of a line copied from a document: a number or letter ("1.", "2)", "a)", "(iii)"), or a bullet as Word
- * and PDFs write it ("•", "·", "▪", "-", "–"), then a space or a tab. Only used on a paste, where the lines come from
- * outside; typed text keeps the narrower LEADING_MARK.
+ * and PDFs write it ("•", "·", "▪", "-", "–"), then a space or a tab. A number may also run into the words ("8.Legal
+ * Jurisdiction", as typed without a space), but not into another figure ("2.5 kW"). Only used on a paste, where the lines
+ * come from outside; typed text keeps the narrower LEADING_MARK.
  */
-const PASTED_MARK = /^\s*(?:\d{1,3}[.)]|\(?[a-zA-Z]{1,3}\)|\(\d{1,3}\)|[-*•·▪●○■□–—]|o(?=\t))\s+/;
+const PASTED_MARK = /^\s*(?:(?:\d{1,3}[.)]|\(?[a-zA-Z]{1,3}\)|\(\d{1,3}\)|[-*•·▪●○■□–—]|o(?=\t))\s+|\d{1,3}[.)](?=[A-Za-z]))/;
 
 /** A line's words as the paste compares them: no mark in front, no colon at the end, one space between words, lower case. */
 export function pasteKey(line: string): string {
@@ -171,6 +172,64 @@ function isShouted(words: string): boolean {
   return words.length <= 60 && /[A-Z]{3}/.test(words) && !/[a-z]/.test(words) && !/[.,;]$/.test(words);
 }
 
+/**
+ * Whether a line is written like a longer title: "Advance Payment & Payment delay clause", "Scope of work for the Client".
+ * Up to nine words, no figures, nothing like a full stop or a colon at the end, and it starts with a capital. Only used
+ * together with what comes next, since on its own such a line could just as well be a point.
+ */
+function looksLikeLongTitle(words: string): boolean {
+  if (words.length > 60 || /\d/.test(words) || /[.,;:!?]$/.test(words)) return false;
+  return words.split(/\s+/).length <= 9 && /^[(A-Z&]/.test(words);
+}
+
+/** The number a pasted line starts with ("3. Delivery", "(3) Delivery"), or null when it has none. */
+function markNumber(line: string): number | null {
+  const match = /^\s*\(?(\d{1,3})[.)]/.exec(line);
+  return match ? Number(match[1]) : null;
+}
+
+/** A pasted line and how far in it starts. */
+type PastedItem = { line: string; indent: number };
+
+/** A line that is no text: a row of dots or dashes between two parts of a page, or a page number on its own. */
+function isDecoration(line: string): boolean {
+  return /^[\s.…_\-–—=*~|\\/·•]+$/.test(line) || /^\d{1,3}$/.test(line);
+}
+
+/** A line that cannot be the end of a sentence: it stops on a comma, or on a word that needs another after it ("In case of"). */
+const UNFINISHED =
+  /(?:,|\b(?:of|and|or|the|a|an|to|in|on|for|with|by|at|as|from|that|which|is|are|be|shall|will|than))$/i;
+
+/**
+ * Puts together the lines that belong to the one before them, as a copy from a PDF or a document breaks them up: a line
+ * that continues a long line that did not end (a wrapped line: it starts in lower case, or the line before it stops on a
+ * word that needs another after it), and a second line of a numbered point that sits before the next number ("2. Plumbing
+ * between the tank and the heat pump." then "In case of a pool: ..." then "3. ..."). Marked lines, headings and everything
+ * else are left as they are. A wrapped line that goes on with a capital letter after a line that ends like a complete
+ * phrase ("... as agreed. However, Adreco" then "Engineering ...") cannot be told from a new point, and stays one.
+ */
+function joinWrapped(items: PastedItem[]): PastedItem[] {
+  const joined: PastedItem[] = [];
+  items.forEach((item, i) => {
+    const previous = joined[joined.length - 1];
+    const marked = PASTED_MARK.test(`${item.line} `) || HEADING_MARK.test(item.line);
+    if (previous && !marked && !HEADING_MARK.test(previous.line)) {
+      const unended = previous.line.length >= 70 && !/[.!?:;]$/.test(previous.line);
+      const wrapped =
+        unended && (/^[a-z]/.test(item.line) || (UNFINISHED.test(previous.line) && !looksLikeTitle(item.line) && !isShouted(item.line)));
+      const before = markNumber(previous.line);
+      const after = markNumber(items[i + 1]?.line ?? "");
+      const second = before !== null && after === before + 1 && /[.!?)]$/.test(previous.line) && /[.!?)]$/.test(item.line);
+      if (wrapped || second) {
+        previous.line = `${previous.line} ${item.line}`;
+        return;
+      }
+    }
+    joined.push({ ...item });
+  });
+  return joined;
+}
+
 /** What a paste turned into, and how many of each, so that the person can be told. */
 export type PastedRows = { rows: PointRow[]; headings: number; points: number };
 
@@ -178,7 +237,7 @@ export type PastedRows = { rows: PointRow[]; headings: number; points: number };
 type MarkKind = "number" | "letter" | "bullet" | "none";
 
 function markKind(spaced: string): MarkKind {
-  if (/^\s*(?:\d{1,3}[.)]|\(\d{1,3}\))\s+/.test(spaced)) return "number";
+  if (/^\s*(?:(?:\d{1,3}[.)]|\(\d{1,3}\))\s+|\d{1,3}[.)](?=[A-Za-z]))/.test(spaced)) return "number";
   if (/^\s*\(?[a-zA-Z]{1,3}\)\s+/.test(spaced)) return "letter";
   return PASTED_MARK.test(spaced) ? "bullet" : "none";
 }
@@ -194,14 +253,19 @@ function indentOf(raw: string): number {
  * capitals, is in bold (`bold` holds the pasted document's bold lines as pasteKey gives them, when the clipboard carried
  * them), or, when there is no bold to go by, is a short title such as "Payment" or "Terms and Conditions" with something
  * after it, a numbered title whose lines under it are marked another way ("1. Payment Terms" with "a) 50% advance" below),
- * or a line with more deeply indented, marked lines under it (a nested list). Everything else is a point, with its number
- * or bullet taken off. The person can still turn any row either way.
+ * or a line with more deeply indented, marked lines under it (a nested list), or a longer title that has its paragraph or
+ * its numbered list right under it ("2. Advance Payment & Payment delay clause", "Scope of work for the Client"). Lines
+ * that a PDF or a document broke up are put together first (a wrapped line, a numbered point's second line), and a row of
+ * dots or a page number on its own is left out. Everything else is a point, with its number or bullet taken off. The person
+ * can still turn any row either way.
  */
 export function rowsFromPastedText(text: string, bold?: ReadonlySet<string>): PastedRows {
-  const items = text
-    .split(/\r?\n/)
-    .map((raw) => ({ line: raw.trim(), indent: indentOf(raw) }))
-    .filter((item) => item.line !== "");
+  const items = joinWrapped(
+    text
+      .split(/\r?\n/)
+      .map((raw) => ({ line: raw.trim(), indent: indentOf(raw) }))
+      .filter((item) => item.line !== "" && !isDecoration(item.line)),
+  );
   const lines = items.map((item) => item.line);
 
   // Bold is a good guide when some lines are bold and some are not; a document that is all bold, mostly bold or has none says nothing.
@@ -236,7 +300,17 @@ export function rowsFromPastedText(text: string, bold?: ReadonlySet<string>): Pa
     const parent =
       next !== undefined && next.indent > items[i].indent && nextKind !== "none" && words.length <= 80 && !/[.,;!?]$/.test(words);
 
-    if (colon || inBold || title || markedTitle || parent || isShouted(words)) {
+    // The longer titles of a document: a numbered title with its paragraph under it ("2. Advance Payment & Payment delay
+    // clause", then its sentences), and a title that leads a list ("Scope of work for the Client", then "1. Feed water
+    // supply ..."; or any title just before a list that starts again at 1). A short numbered point in the middle of a
+    // marked list is not one of them.
+    const long = looksLikeLongTitle(words);
+    const paragraphTitle =
+      next !== undefined && marked && nextKind === "none" && long && next.line.length >= words.length + 15 && /[.!?)]$/.test(next.line);
+    const previousMarked = i > 0 && PASTED_MARK.test(`${items[i - 1].line} `);
+    const listTitle = next !== undefined && !marked && long && nextKind !== "none" && (markNumber(next.line) === 1 || !previousMarked);
+
+    if (colon || inBold || title || markedTitle || paragraphTitle || listTitle || parent || isShouted(words)) {
       rows.push({ heading: true, text: words.replace(/\s*:$/, "").trim() });
     } else {
       rows.push({ heading: false, text: words });
