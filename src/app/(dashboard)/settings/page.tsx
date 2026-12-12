@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { canView } from "@/lib/rbac";
 import { OPTION_GROUPS, OPTION_GROUP_KEYS, getCompanyProfile, getSlaPolicies } from "@/lib/settings";
+import { isCapacityGroup } from "@/lib/selection-lists";
 import { TICKET_PRIORITY } from "@/lib/statuses";
 import { PageHeader, SectionCard, Badge } from "@/components/ui";
 import { AutoForm } from "@/components/auto-form";
@@ -304,7 +305,9 @@ export default async function SettingsPage() {
                     {rows.map((o) => (
                       <li key={o.id} className="flex items-center justify-between gap-3 px-5 py-2">
                         <span className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
-                          <span className="truncate">{group === "WARRANTY_PERIOD" ? `${o.value} months` : o.value}</span>
+                          <span className="truncate">
+                            {group === "WARRANTY_PERIOD" ? `${o.value} months` : isCapacityGroup(group) ? `${o.value} kW` : o.value}
+                          </span>
                           {!o.active && <Badge tone="neutral">Hidden</Badge>}
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">

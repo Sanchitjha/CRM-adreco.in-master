@@ -27,7 +27,7 @@ export default async function ImportSheetsPage() {
       <PageHeader
         icon={FileText}
         title="Add machines from specification sheets"
-        description="Read the capacity, input power, COP and the rest from each machine's PDF sheet, and make the machines in one go."
+        description="For the sheets of other machines (domestic, EVI and so on): read the capacity, input power, COP and every other row from each machine's PDF sheet, and make the machines in one go. The company's nine commercial machines (10.2 to 172 kW) are in the catalog already, with every row of their sheets."
       />
       <SheetImporter
         categories={categories}

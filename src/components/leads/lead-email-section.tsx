@@ -10,6 +10,7 @@ import { formatINR } from "@/lib/utils";
 import { SectionCard } from "@/components/ui";
 import { LeadEmailPanel, type EmailRecipient } from "@/components/leads/lead-email-panel";
 import type { Role } from "@prisma/client";
+import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
 
 /** The "Email the customer" card on a lead: a composer, and what has been sent from the CRM so far. */
 export async function LeadEmailSection({
@@ -36,7 +37,7 @@ export async function LeadEmailSection({
     prisma.quotation.findFirst({
       where: { leadId: lead.id },
       orderBy: { createdAt: "desc" },
-      include: { items: true },
+      include: { items: { orderBy: QUOTATION_ITEM_ORDER } },
     }),
     getCompanyProfile(),
   ]);

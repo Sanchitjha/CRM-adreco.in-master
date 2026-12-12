@@ -16,6 +16,7 @@ import { printedColumns } from "@/lib/quotation-lines";
 import { PrintButton } from "@/components/print-button";
 import { ExtraSheets } from "@/components/quotations/extra-sheets";
 import { PointsList, SpecList } from "@/components/quotations/quotation-text";
+import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
 
 export default async function PrintQuotationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,7 +28,7 @@ export default async function PrintQuotationPage({ params }: { params: Promise<{
   const [quote, company] = await Promise.all([
     prisma.quotation.findUnique({
       where: { id },
-      include: { lead: true, createdBy: { select: { name: true } }, items: true },
+      include: { lead: true, createdBy: { select: { name: true } }, items: { orderBy: QUOTATION_ITEM_ORDER } },
     }),
     getCompanyProfile(),
   ]);

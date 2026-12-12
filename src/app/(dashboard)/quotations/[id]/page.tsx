@@ -17,6 +17,7 @@ import { PointsList, SpecList } from "@/components/quotations/quotation-text";
 import { WhatsAppAction } from "@/components/whatsapp/whatsapp-modal";
 import { ActionButton } from "@/components/action-forms";
 import { convertQuotationToOrder } from "../../sales-orders/actions";
+import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
 
 function SummaryLine({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -35,7 +36,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
 
   const quote = await prisma.quotation.findUnique({
     where: { id },
-    include: { lead: true, createdBy: true, siteSurvey: true, items: true, salesOrder: true },
+    include: { lead: true, createdBy: true, siteSurvey: true, items: { orderBy: QUOTATION_ITEM_ORDER }, salesOrder: true },
   });
   if (!quote) notFound();
 
@@ -164,7 +165,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
           {machines.length > 0 && (
             <SectionCard
               title="Specification sheets of the machines"
-              description="The sheet of each machine on this quotation prints after it (Print / PDF), before any extra sheet. A machine's sheet is kept on its product page."
+              description="The sheet of each machine on this quotation prints after it (Print / PDF), before any extra sheet. A machine's sheet is kept on its product page. A machine that keeps its full specification there brings every row of it under its line instead."
               icon={FileStack}
               bodyClassName="p-0"
             >
@@ -179,6 +180,8 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
                         <p className="text-xs text-emerald-700">Sheet: {m.fileName}. It prints after the quotation.</p>
                       ) : m.isSparePart ? (
                         <p className="text-xs text-slate-400">No sheet for this item.</p>
+                      ) : m.hasSpecification ? (
+                        <p className="text-xs text-emerald-700">Its full specification is under its line on the quotation.</p>
                       ) : (
                         <p className="text-xs text-amber-700">No specification sheet yet, so nothing prints for this machine.</p>
                       )}

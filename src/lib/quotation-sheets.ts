@@ -12,7 +12,7 @@ export async function loadMachineSheetStatuses(productIds: readonly string[]): P
   if (productIds.length === 0) return [];
   const ids = [...productIds];
   const [products, rows] = await Promise.all([
-    prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, modelCode: true, isSparePart: true } }),
+    prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, modelCode: true, isSparePart: true, specification: true } }),
     prisma.attachment.findMany({
       where: { entityType: "PRODUCT_SHEET", entityId: { in: ids } },
       orderBy: { createdAt: "desc" },

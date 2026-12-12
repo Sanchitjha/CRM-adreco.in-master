@@ -357,8 +357,11 @@ export function SheetImporter({
                           <Box label="Heat exchanger">
                             <input className="input" value={d.heatExchanger} disabled={locked} onChange={(e) => change(d.key, { heatExchanger: e.target.value })} />
                           </Box>
+                          <Box label="Specification (every row of the sheet)" wide>
+                            <textarea className="textarea" rows={10} value={d.specification} disabled={locked} onChange={(e) => change(d.key, { specification: e.target.value })} />
+                          </Box>
                           <Box label="Description" wide>
-                            <textarea className="textarea" rows={5} value={d.description} disabled={locked} onChange={(e) => change(d.key, { description: e.target.value })} />
+                            <textarea className="textarea" rows={3} value={d.description} disabled={locked} onChange={(e) => change(d.key, { description: e.target.value })} />
                           </Box>
                         </div>
                       </details>

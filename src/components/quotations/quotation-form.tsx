@@ -9,6 +9,7 @@ import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { computeQuoteTotals } from "@/lib/validation/quotation";
 import {
   addCatalogLine,
+  appendLine,
   applyPastedRows,
   catalogCapacities,
   machinesByCapacity,
@@ -21,6 +22,8 @@ import {
 import { addProductPoints, pointRows, pointsText, type PointRow } from "@/lib/quotation-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
+import { emptySelectionLists, type SelectionLists } from "@/lib/selection-lists";
+import { GuidedItemPicker } from "@/components/quotations/guided-item-picker";
 import { PointsEditor } from "@/components/quotations/points-editor";
 import { SUGGESTED_FOR_QUOTATION } from "@/components/quotations/suggested-points";
 
@@ -51,8 +54,11 @@ const catalogLabel = (p: CatalogProduct) => {
   return `${p.name}${kw ? ` · ${kw}` : ""} (${p.modelCode}) — ${p.customerPrice === null ? "no price set" : formatINR(p.customerPrice)}`;
 };
 
-/** A specification box is as tall as its lines, up to ten. */
-const specRows = (text: string | undefined) => Math.min(10, Math.max(1, (text ?? "").split("\n").length));
+/** The picker's lists when none were given: every step then asks for its value to be typed. */
+const NO_LISTS = emptySelectionLists();
+
+/** A specification box is as tall as its lines, up to 26: a machine's full sheet (up to 24 rows with its warranty) shows without scrolling. */
+const specRows = (text: string | undefined) => Math.min(26, Math.max(1, (text ?? "").split("\n").length));
 
 const num = (v: string) => {
   const n = Number(v);
@@ -62,6 +68,7 @@ const num = (v: string) => {
 export function QuotationForm({
   leads,
   products = [],
+  selectionLists,
   standardPoints = [],
   canSaveStandardPoints = false,
   lockedLeadId,
@@ -71,6 +78,8 @@ export function QuotationForm({
   leads: LeadOption[];
   /** Active catalog products to pick line items from; empty hides the picker. */
   products?: CatalogProduct[];
+  /** The pick-lists of the step by step item picker (capacities by heat pump type, tank and pipe choices), from Settings. */
+  selectionLists?: SelectionLists;
   /** The company's standard points: a new quotation starts with them, and any quotation can put them back. */
   standardPoints?: PointRow[];
   /** Whether the signed-in person may change the standard points (an administrator): the points can then be saved as the standard from here. */
@@ -162,7 +171,9 @@ export function QuotationForm({
     const alreadyThere = hasPoints && addProductPoints(points, product).length === points.length;
     const sheet = product.hasSheet
       ? " Its specification sheet will print after the quotation."
-      : " It has no specification sheet yet; add one on its product page and it will print with every quotation this machine is on.";
+      : product.hasFullSpecification
+        ? " Its full specification is under the line; take out any row you do not want."
+        : " It has no specification sheet yet; add one on its product page and it will print with every quotation this machine is on.";
     setCapacityChoices([]);
     if (!hasPoints) {
       showNote(
@@ -239,6 +250,32 @@ export function QuotationForm({
 
   const machines = products.filter((p) => !p.isSparePart);
   const spareParts = products.filter((p) => p.isSparePart);
+
+  /** What the last machine or line added did, with the machines to choose from when several match. */
+  const noteBlock = capacityNote ? (
+    <div role="status" className="rounded-lg bg-[var(--primary-soft)] px-3 py-2 text-xs text-slate-700">
+      <p>
+        {capacityNote}
+        {noteHasPoints && (
+          <>
+            {" "}
+            <a href="#quotation-points" className="font-medium underline">
+              See the points
+            </a>
+          </>
+        )}
+      </p>
+      {capacityChoices.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {capacityChoices.map((p) => (
+            <button key={p.id} type="button" onClick={() => chooseByCapacity(p)} className="btn btn-secondary btn-sm">
+              {p.name} ({p.modelCode})
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : null;
 
   return (
     <form action={formAction} className="space-y-8">
@@ -370,6 +407,18 @@ export function QuotationForm({
           </div>
         </div>
 
+        {/* Step by step, in the order of the company's sheet: a heat pump (type, then capacity), a tank or a pipe. */}
+        <GuidedItemPicker
+          products={products}
+          lists={selectionLists ?? NO_LISTS}
+          onPickMachine={(product) => {
+            pickProduct(product);
+            if (!product.isSparePart) announceMachine(product);
+          }}
+          onAddRow={(row) => setRows((rs) => appendLine(rs, row))}
+          onNote={showNote}
+        />
+
         {/* A heat pump by its capacity: type 37 (or 37 EVI) and its line, points and specification sheet are added. */}
         {machines.length > 0 && (
           <div className="mb-3 space-y-2">
@@ -401,32 +450,11 @@ export function QuotationForm({
                 Add by capacity
               </button>
             </div>
-            {capacityNote && (
-              <div role="status" className="rounded-lg bg-[var(--primary-soft)] px-3 py-2 text-xs text-slate-700">
-                <p>
-                  {capacityNote}
-                  {noteHasPoints && (
-                    <>
-                      {" "}
-                      <a href="#quotation-points" className="font-medium underline">
-                        See the points
-                      </a>
-                    </>
-                  )}
-                </p>
-                {capacityChoices.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    {capacityChoices.map((p) => (
-                      <button key={p.id} type="button" onClick={() => chooseByCapacity(p)} className="btn btn-secondary btn-sm">
-                        {p.name} ({p.modelCode})
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            {noteBlock}
           </div>
         )}
+        {/* With no machine in the catalog the capacity box is not there, but what the step by step picker did is still told. */}
+        {machines.length === 0 && noteBlock && <div className="mb-3">{noteBlock}</div>}
 
         <div className="overflow-hidden rounded-lg border border-[var(--border)]">
           <div className="hidden bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-500 sm:grid sm:grid-cols-[1fr_84px_120px_120px_36px] sm:gap-2">

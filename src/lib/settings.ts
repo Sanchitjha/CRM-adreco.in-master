@@ -1,6 +1,7 @@
 import type { TicketPriority } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { PRODUCT_CATEGORIES } from "@/lib/validation/lead";
+import { SELECTION_GROUP_KEYS, SELECTION_GROUP_META, emptySelectionLists, type SelectionLists } from "@/lib/selection-lists";
 
 /** The editable pick-lists that appear across the CRM. */
 export const OPTION_GROUPS = {
@@ -34,6 +35,8 @@ export const OPTION_GROUPS = {
     description: "Used to assign dealers to a region.",
     placeholder: "e.g. Maharashtra",
   },
+  // The lists of the step-by-step item picker on a quotation (heat pump capacities by type, tank and pipe choices).
+  ...SELECTION_GROUP_META,
 } as const;
 
 export type OptionGroup = keyof typeof OPTION_GROUPS;
@@ -53,6 +56,21 @@ export async function getOptions(group: OptionGroup): Promise<string[]> {
   const values = rows.map((r) => r.value);
   if (group === "PRODUCT_CATEGORY" && values.length === 0) return [...PRODUCT_CATEGORIES];
   return values;
+}
+
+/**
+ * The pick-lists of the step-by-step item picker (see lib/selection-lists.ts): the active values of each, in the order set
+ * under Settings, in one query. A list with nothing in it is empty, and the picker then asks for that value to be typed.
+ */
+export async function getSelectionLists(): Promise<SelectionLists> {
+  const rows = await prisma.settingOption.findMany({
+    where: { group: { in: [...SELECTION_GROUP_KEYS] }, active: true },
+    orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
+    select: { group: true, value: true },
+  });
+  const lists = emptySelectionLists();
+  for (const row of rows) (lists as Record<string, string[]>)[row.group]?.push(row.value);
+  return lists;
 }
 
 export const DEFAULT_SLA_HOURS: Record<TicketPriority, number> = {

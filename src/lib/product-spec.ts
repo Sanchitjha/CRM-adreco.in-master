@@ -1,7 +1,9 @@
 /**
  * The specification a quotation line starts with when a machine is picked from the product catalog: the technical
- * details kept on the product, worked out from its heating capacity in kW and the rest of its record. One "Label: value"
- * line for each detail the product has; a detail it does not have is left out, never printed empty.
+ * details kept on the product. When the product has its full specification (every row of its technical sheet, see
+ * Product.specification) those rows are the specification, all of them, in the order of the sheet. Otherwise it is worked
+ * out from the heating capacity in kW and the rest of the product's record. One "Label: value" line for each detail the
+ * product has; a detail it does not have is left out, never printed empty.
  */
 
 type Figure = { toString(): string } | number | string | null | undefined;
@@ -15,6 +17,8 @@ export type SpecSource = {
   heatExchanger?: string | null;
   operatingRange?: string | null;
   warrantyMonths?: number | null;
+  /** Every row of the machine's technical sheet, one "Label: value" a line; empty or missing when the product has none. */
+  specification?: string | null;
 };
 
 /** A figure from the database (a Prisma Decimal prints as "30" or "30.00") as plain text: "30", "7.1", "4.35". Null when there is none. */
@@ -35,7 +39,23 @@ export function capacityText(kw: Figure): string | null {
   return text === null ? null : `${text} kW`;
 }
 
+/** The rows of a product's own specification text: one to a line, blank lines and stray spaces dropped. */
+export function specificationRows(text: string | null | undefined): string[] {
+  return (text ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line !== "");
+}
+
 export function buildSpecification(product: SpecSource): string {
+  // The product's own specification is used as it is, all of it; only the warranty is added (and not twice).
+  const own = specificationRows(product.specification);
+  if (own.length > 0) {
+    if (product.warrantyMonths && product.warrantyMonths > 0 && !own.some((row) => /^warranty\b/i.test(row))) {
+      own.push(`Warranty: ${product.warrantyMonths} months`);
+    }
+    return own.join("\n");
+  }
   const details: [string, string | null][] = [
     ["Heating capacity", capacityText(product.heatingCapacityKw)],
     ["Power input", capacityText(product.inputPowerKw)],

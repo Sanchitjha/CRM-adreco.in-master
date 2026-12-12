@@ -1,7 +1,7 @@
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { canSeePricing } from "@/lib/rbac";
-import { buildSpecification, machineLineText } from "@/lib/product-spec";
+import { buildSpecification, machineLineText, specificationRows } from "@/lib/product-spec";
 import { pointRows } from "@/lib/quotation-points";
 import type { CatalogProduct } from "@/lib/quotation-lines";
 
@@ -10,8 +10,9 @@ import type { CatalogProduct } from "@/lib/quotation-lines";
  * them get the list. Decimals become plain numbers because the result goes to a client component. A machine comes with
  * the line it makes on a quotation (its own wording, or the standard one worked out from its capacity), with the points
  * kept on the product, which are added to the quotation's own points, and with whether it has a specification sheet.
- * A machine that has a sheet does not repeat its details under the line, because the sheet prints with the quotation and
- * carries them; one without a sheet keeps the specification worked out from its kW and the other details on the product.
+ * A machine that has a sheet (a PDF an administrator attached to it) does not repeat its details under the line, because the
+ * sheet prints with the quotation and carries them; one without a sheet brings its full specification (every row of its
+ * technical sheet, kept on the product), or, when it has none, the specification worked out from its kW and the other details.
  */
 export async function loadCatalogProducts(role: Role): Promise<CatalogProduct[]> {
   if (!canSeePricing(role)) return [];
@@ -36,6 +37,7 @@ export async function loadCatalogProducts(role: Role): Promise<CatalogProduct[]>
       warrantyMonths: true,
       quotationPoints: true,
       quotationLine: true,
+      specification: true,
     },
   });
   const withSheet = new Set(
@@ -59,6 +61,7 @@ export async function loadCatalogProducts(role: Role): Promise<CatalogProduct[]>
       heatingCapacityKw: p.heatingCapacityKw === null ? null : Number(p.heatingCapacityKw),
       line: machineLineText(p) ?? "",
       hasSheet,
+      hasFullSpecification: !p.isSparePart && specificationRows(p.specification).length > 0,
       specification: p.isSparePart || hasSheet ? "" : buildSpecification(p),
       points: pointRows(p.quotationPoints),
     };

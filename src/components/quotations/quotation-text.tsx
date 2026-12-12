@@ -48,23 +48,32 @@ export function PointsList({ text, className = "" }: { text: string | null | und
   );
 }
 
-/** The technical details under a line item: one "Label: value" per line, the label a little stronger. */
+/** From this many lines on, the technical details are set in two columns, so that a machine's full sheet does not run down the page. */
+const TWO_COLUMNS_FROM = 9;
+
+/**
+ * The technical details under a line item: one "Label: value" per line, the label a little stronger. A long list (the
+ * full specification of a machine has over twenty rows) is set in two columns, read down the first and then the second.
+ */
 export function SpecList({ text, className = "" }: { text: string | null | undefined; className?: string }) {
   const lines = (text ?? "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "");
   if (lines.length === 0) return null;
+  const columns = lines.length >= TWO_COLUMNS_FROM ? "sm:columns-2 sm:gap-x-6 print:columns-2 print:gap-x-4" : "";
   return (
-    <ul className={`mt-1 space-y-px text-[11px] leading-snug text-slate-600 ${className}`}>
+    <ul className={`mt-1 space-y-px text-[11px] leading-snug text-slate-600 ${columns} ${className}`} data-testid="spec-list">
       {lines.map((line, i) => {
         const colon = line.indexOf(":");
         return colon > 0 ? (
-          <li key={i}>
+          <li key={i} className="break-inside-avoid">
             <span className="font-medium text-slate-700">{line.slice(0, colon)}:</span> {line.slice(colon + 1).trim()}
           </li>
         ) : (
-          <li key={i}>{line}</li>
+          <li key={i} className="break-inside-avoid">
+            {line}
+          </li>
         );
       })}
     </ul>

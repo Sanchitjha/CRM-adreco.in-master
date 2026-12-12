@@ -53,10 +53,11 @@ export function pageLines(items: readonly PageText[]): string[] {
  * ------------------------------------------------------------------------------------------------------------- */
 
 type RowKey =
-  | "capacity" | "input" | "cop" | "supply" | "hotWater" | "compressor" | "compressorQty" | "exchanger" | "refrigerant"
-  | "flow" | "connection" | "sound" | "maxWater" | "range" | "protection" | "weight" | "length" | "width" | "height";
+  | "capacity" | "input" | "cop" | "supply" | "hotWater" | "compressor" | "compressorQty" | "fanType" | "fanQty" | "exchanger"
+  | "refrigerant" | "refControl" | "defrost" | "flow" | "connection" | "sound" | "maxWater" | "range" | "protection"
+  | "weight" | "length" | "width" | "height" | "testCondition";
 
-/** The rows that are read. Others (fan, refrigerant control, defrosting, ...) are not kept; a row's label starts its line. */
+/** The rows that are read, all of them: a sheet's every row ends up in the machine's specification. A row's label starts its line. */
 const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
   { key: "capacity", label: /^heating capacity\b/i, unit: /^kw\b/i },
   { key: "input", label: /^(?:rated )?power input\b/i, unit: /^kw\b/i },
@@ -65,8 +66,12 @@ const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
   { key: "hotWater", label: /^hot water output\b/i, unit: /^[,\s]*lph\b\s*(?:liters?|litres?)?\s*/i },
   { key: "compressor", label: /^compressor (?:type|brand)(?:\/brand)?\b/i },
   { key: "compressorQty", label: /^compressor quantity\b/i },
+  { key: "fanType", label: /^fan type\b/i },
+  { key: "fanQty", label: /^fan quantity\b/i },
   { key: "exchanger", label: /^heat exchanger\b/i },
   { key: "refrigerant", label: /^refrigerant\b(?!\s+control)/i },
+  { key: "refControl", label: /^refrigerant control\b/i },
+  { key: "defrost", label: /^defrosting\b/i },
   { key: "flow", label: /^nominal water flow\b/i, unit: /^m3\/h\b/i },
   { key: "connection", label: /^water connection\b/i, unit: /^m\s?m\b/i },
   { key: "sound", label: /^sound level\b/i, unit: /^db\(a\)/i },
@@ -77,11 +82,14 @@ const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
   { key: "length", label: /^length\b/i, unit: /^m\s?m\b/i },
   { key: "width", label: /^width\b/i, unit: /^m\s?m\b/i },
   { key: "height", label: /^height\b/i, unit: /^m\s?m\b/i },
+  { key: "testCondition", label: /^nominal test condition\b:?/i },
 ];
 
-/** Every label a sheet has, also the ones that are not read, so that a value wrapped onto the next line is told from a new row. */
-const OTHER_LABELS =
-  /^(?:fan type|fan quantity|refrigerant control|defrosting|particulars|product photo|note\b|nominal test condition)/i;
+/** The words of a sheet that are not rows of the table but belong to it, so that they are not taken for an unknown row. */
+const OTHER_LABELS = /^(?:particulars|product photo|note\b)/i;
+
+/** The lines under the table: the dotted rule, the company's address and contact line, a page number. They are never rows. */
+const isFooter = (line: string) => /^(?:…|\.{4,}|adreco engineering\b|contact\b|www\.)/i.test(line) || /@/.test(line) || /^\d+$/.test(line);
 
 /** What a cell says when it has nothing to say ("N/A", "NA") and the unit of a count ("PC", "P c"), in front of a value. */
 const FILLER = /^(?:n\/a|na|pcs?|p\s?c)\b\s*/i;
@@ -124,6 +132,20 @@ function operatingRange(text: string): string | null {
 /** Spaces around a slash dropped and the rest tidied: "SCROLL/ GMCC/COPELAND" → "SCROLL/GMCC/COPELAND". */
 const tidy = (text: string) => text.replace(/\s*\/\s*/g, "/").replace(/\s*～\s*/g, "~").replace(/\s+/g, " ").trim();
 
+/**
+ * A value the sheet wrote in capitals ("ELECTRONIC EXPANSION VALVE", "AXIAL") as a sentence ("Electronic expansion valve").
+ * Anything with a small letter, a digit or a slash in it ("Shell in Tube", "R410A", "SCROLL/GMCC/COPELAND") stays as it is,
+ * so that a brand or a code is never spoilt.
+ */
+function sentenceCase(text: string): string {
+  return text.length > 3 && !/[a-z0-9/]/.test(text) ? text.charAt(0) + text.slice(1).toLowerCase() : text;
+}
+
+/** "Dry bulb temperature 20 ℃ , Wet bulb temperature 15 ℃ ." as "Dry bulb temperature 20 °C, Wet bulb temperature 15 °C". */
+function testCondition(text: string): string {
+  return text.replace(/\s*℃/g, " °C").replace(/\s+,/g, ",").replace(/\s+/g, " ").replace(/\s*\.$/, "").trim();
+}
+
 /* ---------------------------------------------------------------------------------------------------------------
  * A sheet as a product
  * ------------------------------------------------------------------------------------------------------------- */
@@ -147,8 +169,11 @@ export type ParsedSheet = {
   heatExchanger: string | null;
   /** The outdoor temperatures it works between, "-7°C to 43°C". */
   operatingRange: string | null;
-  /** The other facts of the sheet, one "Label: value" a line. */
-  description: string;
+  /**
+   * Every row of the sheet's table, in the order of the sheet, one "Label: value" a line ("Heating capacity: 71 kW", "Fan
+   * quantity: 2", "Net weight: 590 kg"). This is what a quotation brings under the machine's line. A blank cell has no line.
+   */
+  specification: string;
   /** Things to look at before saving: a figure that had to be repaired, a value that does not fit the others, a blank cell. */
   warnings: string[];
 };
@@ -207,14 +232,30 @@ export function parseSpecSheet(lines: readonly string[], fileName: string): Pars
   const named = `${title} ${fileName}`;
 
   // Each row's value: the first one found for its label; a value that wrapped onto the line below is taken from there.
+  // `understood` marks the lines that were read as part of a row, so that a row nobody taught the reader about is noticed.
   const cells = new Map<RowKey, string>();
+  const understood = new Set<number>();
   for (let i = 0; i < clean.length; i++) {
     const row = ROWS.find((r) => r.label.test(clean[i]));
     if (!row) continue;
+    understood.add(i);
     let value = cellValue(clean[i], row);
     if (value === "" && i + 1 < clean.length && !isRowStart(clean[i + 1])) {
       value = clean[i + 1];
       i++;
+      understood.add(i);
+    } else if (value !== "") {
+      // A long value wraps: the defrosting cell "FOUR WAY VALVE REVERSE" goes on in the line "DEFROSTING", the test condition
+      // goes on in the line below it. Such a line belongs to the row before it.
+      while (i + 1 < clean.length) {
+        const next = clean[i + 1];
+        const repeatsLabel = row.label.test(next) && cellValue(next, row) === "";
+        const goesOn = row.key === "testCondition" && !isRowStart(next) && !isFooter(next);
+        if (!repeatsLabel && !goesOn) break;
+        value = `${value} ${next}`;
+        i++;
+        understood.add(i);
+      }
     }
     if (value !== "" && !cells.has(row.key)) cells.set(row.key, value);
   }
@@ -271,41 +312,80 @@ export function parseSpecSheet(lines: readonly string[], fileName: string): Pars
         ? `${tidy(compressorKind)} (${plain(compressorCount)} nos)`
         : tidy(compressorKind);
 
-  // The facts that are not columns of a product go into its description.
-  const facts: string[] = [];
-  const add = (label: string, value: string | null) => {
-    if (value !== null && value !== "") facts.push(`${label}: ${value}`);
-  };
+  // The rest of the table, each row as the text it will be in the specification.
   const measured = (key: RowKey, unit: string) => {
     const n = number(key);
     return n ? `${plain(n.value)} ${unit}` : null;
   };
-  const supply = cell("supply");
-  add("Power supply", supply === null ? null : tidy(supply));
+  const supply = cell("supply") === null ? null : tidy(cell("supply") as string);
   const hotWater = number("hotWater");
-  add("Hot water output", hotWater ? `${plain(hotWater.value)} L/h` : null);
-  add("Nominal water flow", measured("flow", "m³/h"));
+  const hotWaterText = hotWater ? `${plain(hotWater.value)} L/h` : null;
+  const flowText = measured("flow", "m³/h");
   const connection = cell("connection");
   const connectionRead = connection === null ? null : cellNumber(connection);
+  let connectionText: string | null = null;
   if (connection !== null && connectionRead) {
     const extra = connection.replace(/^\s*[\d\s.]+/, "").trim().toLowerCase();
-    add("Water connection", `${plain(connectionRead.value)} mm${extra ? ` ${extra}` : ""}`);
+    connectionText = `${plain(connectionRead.value)} mm${extra ? ` ${extra}` : ""}`;
   }
   const sound = number("sound");
-  add("Sound level", sound ? `≤ ${plain(sound.value)} dB(A)` : null);
+  const soundText = sound ? `≤ ${plain(sound.value)} dB(A)` : null;
   const maxWater = number("maxWater");
-  add("Maximum water temperature", maxWater ? `${plain(maxWater.value)}°C` : null);
-  add("Degree of protection", cell("protection"));
-  add("Net weight", measured("weight", "kg"));
+  const maxWaterText = maxWater ? `${plain(maxWater.value)}°C` : null;
+  const weightText = measured("weight", "kg");
   const [length, width, height] = (["length", "width", "height"] as const).map((k) => number(k)?.value ?? null);
-  if (length !== null && width !== null && height !== null) {
-    add("Size (length × width × height)", `${plain(length)} × ${plain(width)} × ${plain(height)} mm`);
-  } else {
-    add("Length", length === null ? null : `${plain(length)} mm`);
-    add("Width", width === null ? null : `${plain(width)} mm`);
-    add("Height", height === null ? null : `${plain(height)} mm`);
-  }
   if (!cells.has("weight")) warnings.push("The sheet has no net weight.");
+
+  // The specification: every row of the table, in the order of the sheet, one "Label: value" a line. A blank cell has nothing
+  // to say and is left out (the warning above tells the administrator, who can type it on the machine later).
+  const specification: string[] = [];
+  const addRow = (label: string, value: string | null) => {
+    if (value !== null && value !== "") specification.push(`${label}: ${value}`);
+  };
+  const count = (key: RowKey) => {
+    const n = number(key);
+    return n ? plain(n.value) : null;
+  };
+  const phrase = (key: RowKey) => (cell(key) === null ? null : sentenceCase(tidy(cell(key) as string)));
+  addRow("Heating capacity", heatingCapacityKw === null ? null : `${plain(heatingCapacityKw)} kW`);
+  addRow("Power input", inputPowerKw === null ? null : `${plain(inputPowerKw)} kW`);
+  addRow("COP", cop === null ? null : plain(cop));
+  addRow("Power supply", supply);
+  addRow("Hot water output", hotWaterText);
+  addRow("Compressor type/brand", compressorKind === null ? null : tidy(compressorKind));
+  addRow("Compressor quantity", count("compressorQty"));
+  addRow("Fan type", phrase("fanType"));
+  addRow("Fan quantity", count("fanQty"));
+  addRow("Heat exchanger", phrase("exchanger"));
+  addRow("Refrigerant", cell("refrigerant") === null ? null : tidy(cell("refrigerant") as string));
+  addRow("Refrigerant control", phrase("refControl"));
+  addRow("Defrosting", phrase("defrost"));
+  addRow("Nominal water flow", flowText);
+  addRow("Water connection", connectionText);
+  addRow("Sound level", soundText);
+  addRow("Maximum water temperature", maxWaterText);
+  addRow("Outdoor temperature operating limit", range);
+  addRow("Degree of protection", cell("protection") === null ? null : tidy(cell("protection") as string));
+  addRow("Net weight", weightText);
+  addRow("Length", length === null ? null : `${plain(length)} mm`);
+  addRow("Width", width === null ? null : `${plain(width)} mm`);
+  addRow("Height", height === null ? null : `${plain(height)} mm`);
+  addRow("Nominal test condition", cell("testCondition") === null ? null : testCondition(cell("testCondition") as string));
+
+  // A row of the table that nobody taught this reader about is not lost quietly: it is named, so that it can be typed in.
+  const noteAt = clean.findIndex((l, i) => i > Math.max(firstRow, 0) && /^note\b/i.test(l));
+  const unknown = clean.filter(
+    (l, i) =>
+      firstRow !== -1 &&
+      i > firstRow &&
+      (noteAt === -1 || i < noteAt) &&
+      !understood.has(i) &&
+      !isRowStart(l) &&
+      !isFooter(l),
+  );
+  if (unknown.length > 0) {
+    warnings.push(`These lines of the sheet were not understood and are not in the specification: ${unknown.map((l) => `“${l}”`).join(", ")}.`);
+  }
 
   return {
     title,
@@ -319,7 +399,7 @@ export function parseSpecSheet(lines: readonly string[], fileName: string): Pars
     compressor,
     heatExchanger: cell("exchanger") === null ? null : tidy(cell("exchanger") as string),
     operatingRange: range,
-    description: facts.join("\n"),
+    specification: specification.join("\n"),
     warnings,
   };
 }
@@ -344,6 +424,8 @@ export type Draft = {
   heatExchanger: string;
   operatingRange: string;
   description: string;
+  /** Every row of the sheet, one "Label: value" a line; a quotation brings all of them under the machine's line. */
+  specification: string;
   customerPrice: string;
   /** The size the machine is called by, kept to find a machine already in the catalog (not shown as a box). */
   sizeKw: number | null;
@@ -371,7 +453,9 @@ export function draftFromSheet(parsed: ParsedSheet, fileName: string, index: num
     compressor: text(parsed.compressor),
     heatExchanger: text(parsed.heatExchanger),
     operatingRange: text(parsed.operatingRange),
-    description: parsed.description,
+    // The sheet's facts all go into the specification, so the description (the company's own words about the machine) starts empty.
+    description: "",
+    specification: parsed.specification,
     customerPrice: "",
     sizeKw: parsed.sizeKw,
     action: "create",
@@ -470,6 +554,7 @@ export type ProductInput = {
   heatExchanger: string | null;
   operatingRange: string | null;
   description: string | null;
+  specification: string | null;
   customerPrice: number | null;
 };
 
@@ -489,6 +574,7 @@ export function productInputFromDraft(draft: Draft): ProductInput {
     heatExchanger: orNull(draft.heatExchanger),
     operatingRange: orNull(draft.operatingRange),
     description: orNull(draft.description),
+    specification: orNull(draft.specification),
     customerPrice: boxNumber(draft.customerPrice) ?? null,
   };
 }

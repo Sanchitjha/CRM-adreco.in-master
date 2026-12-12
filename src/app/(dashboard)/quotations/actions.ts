@@ -150,7 +150,8 @@ export async function createQuotation(_prevState: ActionState, formData: FormDat
       notes: data.notes || null,
       terms: termsOrNull(data.terms),
       items: {
-        create: items.map((i) => ({
+        create: items.map((i, place) => ({
+          position: place,
           description: i.description,
           specification: i.specification || null,
           productId: i.productId && knownProducts.has(i.productId) ? i.productId : null,
@@ -238,7 +239,8 @@ export async function updateQuotation(_prevState: ActionState, formData: FormDat
         notes: data.notes || null,
         terms: termsOrNull(data.terms),
         items: {
-          create: items.map((i) => ({
+          create: items.map((i, place) => ({
+            position: place,
             description: i.description,
             specification: i.specification || null,
             productId: i.productId && knownProducts.has(i.productId) ? i.productId : null,

@@ -74,6 +74,16 @@ export function productFields(opts: {
       hint: "What the line says when this machine is put on a quotation. The standard line is: Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 37 kW, Input: 8.9 kW, working Temperature -7°C to 43°C.",
       span: 2,
     },
+    {
+      name: "specification",
+      label: "Full specification",
+      kind: "textarea",
+      rows: 12,
+      defaultValue: p?.specification,
+      placeholder: "Heating capacity: 71 kW\nPower input: 18 kW\nCOP: 3.9\nFan quantity: 2\nNet weight: 590 kg",
+      hint: "Every row of the machine's technical sheet, one to a line as Label: value. When this machine is put on a quotation, all of these lines come under its line (you can still take any of them out on the quotation). Leave it empty to use only the details above.",
+      span: 2,
+    },
     // The points this machine brings to a quotation when it is put on one (see lib/quotation-points, addProductPoints).
     { kind: "points", name: "quotationPoints", label: "Points on a quotation", defaultValue: p?.quotationPoints, suggest: "machine", span: 2 },
   ];

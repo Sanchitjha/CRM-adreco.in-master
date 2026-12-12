@@ -359,6 +359,9 @@ model QuotationItem {
   quantity    Int       @default(1)
   unitPrice   Decimal   @db.Decimal(12, 2)
   lineTotal   Decimal   @db.Decimal(12, 2)
+  /// The place of the line on the quotation, the first being 0. The quotation shows and prints its lines in this order (then by
+  /// id), so that the order does not depend on how the database happens to hand rows back.
+  position    Int       @default(0)
 
   @@index([quotationId])
   @@index([productId])
@@ -684,6 +687,12 @@ model Product {
   // The line this machine makes on a quotation, in the company's own words. When it is empty the line is worked out from
   // the capacity, the input power and the operating range (see machineLineText in src/lib/product-spec.ts).
   quotationLine String?
+
+  // Every row of the machine's technical sheet, one "Label: value" to a line, in the order of the sheet ("Heating capacity:
+  // 71 kW", "Fan quantity: 2", "Net weight: 590 kg"). A quotation brings all of them under the machine's line (see
+  // buildSpecification in src/lib/product-spec.ts). When it is empty the lines are worked out from the capacity, the input
+  // power and the other details above.
+  specification String?
 
   active    Boolean  @default(true)
   createdAt DateTime @default(now())

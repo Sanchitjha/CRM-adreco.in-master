@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Boxes, FileText, IndianRupee, ListChecks, Pencil, Plus, ScanBarcode, Wrench } from "lucide-react";
 import { requireUser } from "@/lib/action-auth";
 import { prisma } from "@/lib/db";
-import { machineLineText } from "@/lib/product-spec";
+import { machineLineText, specificationRows } from "@/lib/product-spec";
 import { canManage, canSeePricing, canView } from "@/lib/rbac";
 import { SERIAL_STATUS } from "@/lib/statuses";
 import { formatINR } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { ActivityTimeline, BackLink, InfoGrid } from "@/components/page-kit";
 import { AutoForm } from "@/components/auto-form";
 import { ActionButton } from "@/components/action-forms";
 import { AttachmentsPanel } from "@/components/attachments/attachments-panel";
-import { PointsList } from "@/components/quotations/quotation-text";
+import { PointsList, SpecList } from "@/components/quotations/quotation-text";
 import { adjustStock, toggleProductActive } from "../actions";
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -39,6 +39,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   // The line this product makes on a quotation: the wording saved on it, or the standard one worked out from its details.
   const quotationLine = machineLineText(product);
   const ownLine = !!product.quotationLine?.trim();
+  // Every row of the machine's technical sheet, when it has them.
+  const specification = specificationRows(product.specification);
 
   return (
     <div className="space-y-6">
@@ -103,6 +105,18 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
               <p className="mt-4 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{product.description}</p>
             )}
           </SectionCard>
+
+          {specification.length > 0 && (
+            <SectionCard
+              title="Full specification"
+              description="Every row of the machine's technical sheet. All of these lines come under the machine's line when it is put on a quotation."
+              icon={ListChecks}
+            >
+              <div data-testid="product-specification">
+                <SpecList text={specification.join("\n")} className="!mt-0 !text-xs" />
+              </div>
+            </SectionCard>
+          )}
 
           {(quotationLine || !product.isSparePart) && (
             <SectionCard
