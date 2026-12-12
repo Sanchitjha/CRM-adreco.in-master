@@ -6,12 +6,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Format a rupee amount with Indian digit grouping, e.g. 1850000 -> "₹18,50,000". */
+/**
+ * Format a rupee amount with Indian digit grouping, e.g. 1850000 -> "₹18,50,000". An amount with paise always shows both
+ * figures, "₹35,44,944.20" and not "₹35,44,944.2"; a whole amount shows none.
+ */
 export function formatINR(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = typeof value === "string" ? Number(value) : value;
   if (!Number.isFinite(n)) return "—";
-  return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  const hasPaise = Math.round(n * 100) % 100 !== 0;
+  return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: hasPaise ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
 
 /** Two-letter initials for avatars, e.g. "Asha Rao" -> "AR". */
