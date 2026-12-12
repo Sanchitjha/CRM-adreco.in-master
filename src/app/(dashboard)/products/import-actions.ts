@@ -8,6 +8,7 @@ import { logActivity } from "@/lib/activity-log";
 import { requireUser } from "@/lib/action-auth";
 import { canManage } from "@/lib/rbac";
 import { DEFAULT_WARRANTY_MONTHS } from "@/lib/lifecycle";
+import { specificationRows } from "@/lib/product-spec";
 import { firstIssueMessage } from "@/lib/validation/common";
 
 export type SheetProductResult = { ok: true; productId: string; name: string } | { ok: false; error: string };
@@ -28,6 +29,7 @@ const sheetProductSchema = z.object({
   heatExchanger: text(200),
   operatingRange: text(100),
   description: text(4000),
+  specification: text(8000),
   customerPrice: z.number().min(0, "The price cannot be negative.").max(1_000_000_000).nullable(),
 });
 
@@ -63,6 +65,7 @@ export async function createProductFromSheet(input: unknown): Promise<SheetProdu
         heatExchanger: blank(d.heatExchanger),
         operatingRange: blank(d.operatingRange),
         description: blank(d.description),
+        specification: specificationRows(d.specification).join("\n") || null,
         warrantyMonths: DEFAULT_WARRANTY_MONTHS,
         stockQty: 0,
         customerPrice: d.customerPrice,

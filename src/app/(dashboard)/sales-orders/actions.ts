@@ -12,6 +12,7 @@ import { ensureLeadConverted } from "@/lib/lead-conversion";
 import { parseSerialList } from "@/lib/lifecycle";
 import type { ActionState } from "@/lib/action-state";
 import { dateOrNull, firstIssueMessage, textOrNull } from "@/lib/validation/common";
+import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
 import {
   attachSerialsSchema,
   convertQuotationSchema,
@@ -46,7 +47,7 @@ export async function convertQuotationToOrder(_prev: ActionState, formData: Form
 
   const quote = await prisma.quotation.findUnique({
     where: { id: parsed.data.quotationId },
-    include: { items: true, lead: true, siteSurvey: true, salesOrder: true },
+    include: { items: { orderBy: QUOTATION_ITEM_ORDER }, lead: true, siteSurvey: true, salesOrder: true },
   });
   if (!quote) return { error: "Quotation not found." };
   if (!canSeeLead(user.role, user.id, quote.lead)) return { error: "You do not have access to this quotation." };

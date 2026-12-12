@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/action-state";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { resolveLogo } from "@/lib/logo";
 import { pointCounts, pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
+import { isCapacityGroup, normalizeCapacity } from "@/lib/selection-lists";
 import { starterMachinePoints } from "@/lib/starter-points";
 import { addOptionSchema, companyProfileSchema, optionIdSchema, slaSchema, standardPointsSchema } from "@/lib/validation/settings";
 
@@ -191,10 +192,17 @@ export async function addSettingOption(_prev: ActionState, formData: FormData): 
 
   const parsed = addOptionSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error.issues) };
-  const { group, value } = parsed.data;
+  const { group } = parsed.data;
+  let value = parsed.data.value;
 
   if (group === "WARRANTY_PERIOD" && !/^\d{1,3}$/.test(value)) {
     return { error: "Enter the warranty period as a whole number of months, e.g. 18." };
+  }
+  // A capacity is a number of kW, kept as plain text ("52", "7.5"): "7,5" and "52 kW" are tidied to that.
+  if (isCapacityGroup(group)) {
+    const capacity = normalizeCapacity(value);
+    if (capacity === null) return { error: "Enter the capacity as a number of kW, e.g. 52 or 7.5." };
+    value = capacity;
   }
 
   const last = await prisma.settingOption.aggregate({ where: { group }, _max: { sortOrder: true } });

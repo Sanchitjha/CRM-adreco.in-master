@@ -98,16 +98,30 @@ describe("parseSpecSheet, a sheet with a one-line title", () => {
     expect(sheet.operatingRange).toBe("-7°C to 43°C");
   });
 
-  it("puts the other facts in the description, with the gaps inside figures closed and a wrapped value found", () => {
-    expect(sheet.description.split("\n")).toEqual([
+  it("puts every row of the table in the specification, with the gaps inside figures closed and a wrapped value found", () => {
+    expect(sheet.specification.split("\n")).toEqual([
+      "Heating capacity: 55 kW",
+      "Power input: 13.2 kW",
+      "COP: 4.2",
       "Power supply: 380V 3N~/50Hz",
+      "Compressor type/brand: Copeland/GMCC",
+      "Compressor quantity: 2",
+      "Fan type: Axial",
+      "Fan quantity: 2",
+      "Heat exchanger: Shell in Tube",
+      "Refrigerant: R410A",
+      "Refrigerant control: Electronic expansion valve",
+      "Defrosting: Four way valve reverse defrosting",
       "Nominal water flow: 9.5 m³/h",
       "Water connection: 50 mm flange",
       "Sound level: ≤ 65 dB(A)",
       "Maximum water temperature: 60°C",
+      "Outdoor temperature operating limit: -7°C to 43°C",
       "Degree of protection: IPX4",
       "Net weight: 480 kg",
-      "Size (length × width × height): 1620 × 800 × 1150 mm",
+      "Length: 1620 mm",
+      "Width: 800 mm",
+      "Height: 1150 mm",
     ]);
   });
 
@@ -138,15 +152,17 @@ describe("parseSpecSheet, a sheet with the model code in a two-line title", () =
   });
 
   it("reads the hot water output and a power supply on the label's own line", () => {
-    expect(sheet.description).toContain("Power supply: 380-400/3/50");
-    expect(sheet.description).toContain("Hot water output: 270 L/h");
+    expect(sheet.specification).toContain("Power supply: 380-400/3/50");
+    expect(sheet.specification).toContain("Hot water output: 270 L/h");
     expect(sheet.operatingRange).toBe("-7°C to 43°C");
   });
 
-  it("warns about a blank net weight, and lists the length, width and height together", () => {
+  it("warns about a blank net weight, which has no row, and keeps the length, width and height", () => {
     expect(sheet.warnings).toEqual(["The sheet has no net weight."]);
-    expect(sheet.description).toContain("Size (length × width × height): 750 × 805 × 1165 mm");
-    expect(sheet.description).not.toContain("Net weight");
+    expect(sheet.specification).toContain("Length: 750 mm");
+    expect(sheet.specification).toContain("Width: 805 mm");
+    expect(sheet.specification).toContain("Height: 1165 mm");
+    expect(sheet.specification).not.toContain("Net weight");
   });
 });
 

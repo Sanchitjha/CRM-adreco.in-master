@@ -6,11 +6,12 @@ import { prisma } from "@/lib/db";
 import { canAccessQuotations, canManage } from "@/lib/rbac";
 import { canEditQuotation, canSeeQuotation } from "@/lib/scope";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
-import { getCompanyProfile } from "@/lib/settings";
+import { getCompanyProfile, getSelectionLists } from "@/lib/settings";
 import { pointRows } from "@/lib/quotation-points";
 import { QUOTE_STATUS_LABELS } from "@/lib/validation/quotation";
 import { PageHeader, Card } from "@/components/ui";
 import { QuotationForm, type ExistingQuotation } from "@/components/quotations/quotation-form";
+import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
 
 /** Changing a saved quotation: its lines, discount, GST, charges, validity, notes and terms. */
 export default async function EditQuotationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +24,7 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
     where: { id },
     include: {
       lead: { select: { id: true, customerName: true, assignedToId: true } },
-      items: true,
+      items: { orderBy: QUOTATION_ITEM_ORDER },
       salesOrder: { select: { orderNumber: true } },
     },
   });
@@ -56,6 +57,8 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
   };
 
   const products = await loadCatalogProducts(role);
+  // The step by step picker is offered here too, to add a tank, a pipe or another machine to a saved quotation.
+  const selectionLists = await getSelectionLists();
   // The standard points are offered here too, to put back into a quotation that has been changed.
   const standardPoints = pointRows((await getCompanyProfile())?.standardPoints);
 
@@ -86,6 +89,7 @@ export default async function EditQuotationPage({ params }: { params: Promise<{ 
         <QuotationForm
           leads={[{ id: quote.lead.id, customerName: quote.lead.customerName }]}
           products={products}
+          selectionLists={selectionLists}
           standardPoints={standardPoints}
           canSaveStandardPoints={canManage(role, "settings")}
           lockedLeadId={quote.lead.id}

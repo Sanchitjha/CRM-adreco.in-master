@@ -3,6 +3,7 @@
  * from (QuotationItem.productId); the sheets of those products follow the quotation. Kept free of the database so that it can
  * be tested.
  */
+import { specificationRows } from "@/lib/product-spec";
 
 /** The products whose sheets print: each machine once, in the order its first line comes, leaving out lines typed by hand. */
 export function machineSheetProductIds(lines: readonly { productId?: string | null }[]): string[] {
@@ -23,6 +24,11 @@ export type MachineSheetStatus = {
   isSparePart: boolean;
   /** The file name of the machine's sheet, or null when it has none yet. */
   fileName: string | null;
+  /**
+   * Whether the machine keeps its full specification (every row of its technical sheet). Its rows come under its line on a
+   * quotation, so a machine without a sheet file is still fully described.
+   */
+  hasSpecification: boolean;
 };
 
 /**
@@ -31,14 +37,23 @@ export type MachineSheetStatus = {
  */
 export function machineSheetStatuses(
   productIds: readonly string[],
-  products: readonly { id: string; name: string; modelCode: string; isSparePart?: boolean }[],
+  products: readonly { id: string; name: string; modelCode: string; isSparePart?: boolean; specification?: string | null }[],
   sheets: ReadonlyMap<string, string>,
 ): MachineSheetStatus[] {
   const byId = new Map(products.map((p) => [p.id, p]));
   return productIds.flatMap((id) => {
     const p = byId.get(id);
     return p
-      ? [{ productId: id, name: p.name, modelCode: p.modelCode, isSparePart: p.isSparePart ?? false, fileName: sheets.get(id) ?? null }]
+      ? [
+          {
+            productId: id,
+            name: p.name,
+            modelCode: p.modelCode,
+            isSparePart: p.isSparePart ?? false,
+            fileName: sheets.get(id) ?? null,
+            hasSpecification: !(p.isSparePart ?? false) && specificationRows(p.specification).length > 0,
+          },
+        ]
       : [];
   });
 }

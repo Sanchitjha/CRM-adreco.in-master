@@ -6,7 +6,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { canAccessQuotations, canManage } from "@/lib/rbac";
 import { loadCatalogProducts } from "@/lib/quotation-catalog";
-import { getCompanyProfile } from "@/lib/settings";
+import { getCompanyProfile, getSelectionLists } from "@/lib/settings";
 import { pointRows } from "@/lib/quotation-points";
 import { PageHeader, Card, EmptyState } from "@/components/ui";
 import { QuotationForm } from "@/components/quotations/quotation-form";
@@ -31,6 +31,8 @@ export default async function NewQuotationPage({
 
   // Active catalog products the quote can be built from (only for roles that may see prices).
   const products = await loadCatalogProducts(role);
+  // The pick-lists of the step by step picker (capacities by heat pump type, tank and pipe choices).
+  const selectionLists = await getSelectionLists();
   // A new quotation starts with the company's standard points (Settings, Standard quotation points).
   const standardPoints = pointRows((await getCompanyProfile())?.standardPoints);
 
@@ -75,6 +77,7 @@ export default async function NewQuotationPage({
           <QuotationForm
             leads={leads}
             products={products}
+            selectionLists={selectionLists}
             standardPoints={standardPoints}
             canSaveStandardPoints={canManage(role, "settings")}
             lockedLeadId={lockedLeadId}

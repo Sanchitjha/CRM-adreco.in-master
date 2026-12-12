@@ -139,12 +139,72 @@ a brochure (up to 10 sheets, 25 MB each). They are printed after the machines' s
 added, so Print / Save as PDF gives one document; the print page has a switch for the machines' sheets and another for the
 extra sheets. Whoever may edit the quotation may add and remove sheets, until it becomes a sales order.
 
-**Adding machines from their specification sheets:** on the product catalog, *Add from specification sheets* (for whoever may
-manage products) takes several PDF sheets at once. The browser reads each sheet itself (the file is not sent anywhere for
+**The company's commercial heat pumps are in the catalog from the start, with every row of their sheets:** the nine
+commercial machines (10.2, 18, 23, 37, 47, 71, 88, 102 and 172 kW) are put in the product catalog by a database migration
+(`prisma/migrations/20261212100100_seed_commercial_machines`; the same data is in `src/lib/builtin-machines.ts`, and a test
+keeps the two equal), so nobody has to pick their PDFs or approve anything. Each machine keeps *every row* of its technical
+sheet in its *Full specification* (`Product.specification`, one *Label: value* to a line, in the order of the sheet: heating
+capacity, power input, COP, power supply, compressor and its quantity, fan type and quantity, heat exchanger, refrigerant and
+its control, defrosting, water flow and connection, sound level, maximum water temperature, outdoor operating limit, degree of
+protection, net weight and the length, width and height; the 23 kW sheet's hot water output and the 18 and 23 kW sheets' test
+condition too). A blank cell on a sheet has no row: the 102 kW sheet leaves the net weight empty, so that machine has none
+until somebody types it on its edit page. Typing a machine's capacity in *Add a heat pump by its capacity* (or picking it from
+the catalog list) puts its standard line and *all* of its rows under the line on the quotation, with its warranty; they are
+the quotation's own copy, so any row can be taken out or changed there, and they print under the line (long lists in two
+columns). A machine that also has a sheet file (a PDF an administrator put on its product page) prints that sheet after the
+quotation instead and does not repeat the rows under its line. The product page shows the rows in a *Full specification* card,
+and the edit page has a *Full specification* box for them, also for a machine made by hand; empty, the machine falls back to the
+specification worked out from its capacity, input power and the other details. Only the 10.2, 18 and 23 kW sheets print a
+model code (*ARC/PW/C/10.2*, */18*, */23*); a code is required and unique, so the other six follow the same pattern (*ARC/PW/C/37*
+and so on) and can be changed on the machine's edit page. The machines come with no price (type it on the quotation line, or
+on the product), two years' warranty and no stock. The migration only adds what the catalog does not have: a machine is made
+only when no product has its model code, none has its name, and none of its category and capacity is there already; a machine
+that is there already with the same category and capacity and no specification gets the rows of its sheet, and nothing else on
+it is changed. Running it again changes nothing.
+
+**A quotation's lines keep their place:** each line is saved with its place on the quotation (`QuotationItem.position`, the first
+line being 0), and every page and action that reads the lines (the quotation page, its print copy, the edit form, the sales
+order made from it, the lead's e-mail text) asks for them in that order. Until then the order was only the order in which the
+database happened to give the rows back, which is the order they were made while the table is small, but can change once rows
+have been deleted (editing a quotation deletes its lines and makes them again) and the space used again; a machine's line with
+all its rows is a big row, which makes that likely. The migration `20261212100400_quotation_item_position` numbers the lines
+already saved in the order of their ids (which are made in sequence), each quotation on its own.
+
+**The five EVI heat pumps are built in the same way:** 36, 53, 86, 108 and 172 kW (`prisma/migrations/20261212100200_seed_evi_machines`,
+the same data in `src/lib/builtin-machines.ts`), each with the 22 rows of its sheet (the refrigerant with its charge, for
+example *R410A/7000g*2*, and an outdoor limit of -25°C to 43°C, which is what makes them EVI machines). Their sheets print no
+model code, so they are called *EVI-36*, *EVI-53* and so on (a code is required and unique; change it on the machine's edit
+page). Typing *172* now offers two machines, the commercial and the EVI one; *172 EVI* picks the EVI one. The same rules as for the
+commercial machines apply (nothing replaced, nothing doubled, no price, two years' warranty), and a machine's own wording on a
+quotation is the standard line with its own figures and working temperature until the company sends wording for EVI machines.
+
+**Adding a heat pump, a tank or a pipe step by step (the company's "For CRM" sheet):** on the quotation form, *Add step by step*
+takes one choice after another, in the order of the sheet. *Heat pump*: the type (Domestic, Commercial, EVI, Swimming Pool,
+R 290) and then a capacity from that type's list. A machine of the catalog that is that type and size (a size on the list may be
+up to 0.3 kW from the machine's own, so the list's 10 kW is the machine whose sheet says 10.2) is put on the quotation as when
+it is picked from the catalog: its standard line, every row of its sheet, its warranty and its points. A size the catalog has no
+machine for yet (the sheet lists sizes whose own sheets have not come: EVI 10 and 18 kW, the domestic and swimming pool sizes,
+R 290) makes a line with the standard wording and the size, or only the name for a swimming pool heat pump, with no rows, and the
+page says so. *Tank*: the material (MOC), the thickness (mm), the capacity (litres), the insulation, where two or three can be
+chosen together, and the cladding. *Pipe*: the material, the diameter Ø (mm), the insulation (two or three together), the cladding
+and the make. The material comes first and the other steps open once it is chosen; a tank or a pipe makes one line, *Tank – SS 304,
+2000 litres* or *Pipe – CPVC, Ø 65 mm*, with the choices under it as rows (*MOC*, *Thickness*, *Capacity*, *Insulation*,
+*Cladding*; *MOC*, *Dia Ø*, *Insulation*, *Cladding*, *Make*), which can be changed like any specification, and its price is typed on
+the line. A figure typed alone gets its unit (*3* is *3 mm*, *2000* is *2000 litres*); anything with words in it is kept as typed.
+The lists are the sheet's, saved by the migration `20261212100300_seed_selection_options` as ordinary *Pick-lists* under Settings
+(*Domestic heat pump capacities (kW)*, *Tank materials (MOC)*, *Tank insulation*, *Pipe makes* and so on), so the company can add,
+hide or delete a value itself; a capacity added there must be a number of kW, and one added for a type is offered in the picker
+(and a machine added to the catalog is offered even when it is not on the list). A list with nothing in it turns its step into a box
+to type in. The picker is on the edit page of a saved quotation too, and *Add a heat pump by its capacity* (typing 37 or 37 EVI)
+stays as a shortcut.
+
+**Adding machines from their specification sheets:** the nine commercial machines and the five EVI machines above need no sheet to be read. For the sheets of other
+machines (domestic, EVI, and so on) the product catalog has *Add from specification sheets* (for whoever may
+manage products), which takes several PDF sheets at once. The browser reads each sheet itself (the file is not sent anywhere for
 this) and fills in a machine: its name from the kind of machine and the size in the title (*Commercial Heat Pump 37 kW*,
 *EVI Heat Pump 37 kW*), the model code when the title has one in brackets (*ARC/PW/C/18*), the heating capacity, input power,
-COP, refrigerant, compressor and how many, heat exchanger and operating range, and the other facts (power supply, water flow,
-water connection, sound level, weight, size) in the description. The list is shown for looking over before anything is
+COP, refrigerant, compressor and how many, heat exchanger and operating range, and every row of the table in the *Full
+specification* (a row nobody taught the reader about is named in a warning instead of being dropped). The list is shown for looking over before anything is
 saved: every box can be changed; a sheet can be left out, or put on a machine already in the catalog instead (it replaces
 that machine's sheet and leaves its details alone), and a sheet whose machine seems to be there already says so. A figure the
 PDF broke (*1 8* for 18) is put right, checked against the capacity and the COP, and flagged for a look. A model code the sheet
@@ -181,9 +241,10 @@ heading button on the row or *Add a heading*): a heading is not a point, so it i
 the points under it are numbered from 1 again. Headings are kept in the text as a line that starts with `# `. The
 quotation keeps its own copy, so changing the standard list
 later does not change quotations already made, and *Reset to the standard points* puts them back. When a machine is picked
-from the product catalog and it has no specification sheet, its specification (capacity in kW, input power, COP, refrigerant,
-compressor, heat exchanger, operating range and warranty, from the details kept on the product) is filled in under its
-description; it can be changed or cleared for that quotation, and it prints under the description.
+from the product catalog and it has no specification sheet file, its specification is filled in under its description: all
+the rows of its *Full specification* when it has them (every row of its technical sheet) and its warranty, otherwise the
+details kept on the product (capacity in kW, input power, COP, refrigerant, compressor, heat exchanger, operating range and
+warranty). It can be changed or cleared for that quotation, and it prints under the description.
 
 **A machine's own points, and pasting a document:** each product has *Points on a quotation* (on its edit page, the same
 list of points and headings). When the machine is put on a quotation, by the catalog list or by typing its capacity in

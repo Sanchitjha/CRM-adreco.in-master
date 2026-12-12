@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/action-auth";
 import { canManage } from "@/lib/rbac";
 import type { ActionState } from "@/lib/action-state";
 import { DEFAULT_WARRANTY_MONTHS } from "@/lib/lifecycle";
+import { specificationRows } from "@/lib/product-spec";
 import { pointRows, pointsProblem, pointsText } from "@/lib/quotation-points";
 import { firstIssueMessage, textOrNull } from "@/lib/validation/common";
 import { adjustStockSchema, productIdSchema, productSchema, updateProductSchema } from "@/lib/validation/product";
@@ -39,6 +40,8 @@ function productData(d: ReturnType<typeof productSchema.parse>) {
     quotationPoints: pointsText(pointRows(d.quotationPoints)) || null,
     // The line this machine makes on a quotation, kept with its line breaks; empty means the standard wording.
     quotationLine: textOrNull(d.quotationLine?.replace(/\r\n?/g, "\n")),
+    // Every row of the machine's technical sheet, one to a line, kept with its line breaks; empty means "worked out from the details".
+    specification: specificationRows(d.specification).join("\n") || null,
   };
 }
 

@@ -151,6 +151,11 @@ export type CatalogProduct = {
   line?: string;
   /** Whether the product has a specification sheet, printed after every quotation it is on. */
   hasSheet?: boolean;
+  /**
+   * Whether the product keeps its full specification (every row of its technical sheet). Such a machine brings all of those
+   * rows under its line when it is put on a quotation, so it needs no sheet file to carry its details.
+   */
+  hasFullSpecification?: boolean;
 };
 
 /** The line text a catalog product produces: its own wording, or its name and model code, e.g. "EVI Heat Pump 30 kW (EVI-30)". */
@@ -183,6 +188,11 @@ export function addCatalogLine(rows: QuoteRow[], product: CatalogProduct): Quote
     ...(product.specification ? { specification: product.specification } : {}),
   };
 
+  return appendLine(rows, line);
+}
+
+/** Puts a line on the quote: in place of an untouched last row (the empty one a new quote starts with), otherwise after the others. */
+export function appendLine(rows: QuoteRow[], line: QuoteRow): QuoteRow[] {
   const last = rows[rows.length - 1];
   const lastIsUntouched =
     !!last && last.description.trim() === "" && last.unitPrice.trim() === "" && (last.specification ?? "").trim() === "";
@@ -207,6 +217,11 @@ function capacityInText(text: string): number | null {
   if (!match) return null;
   const value = Number(match[1].replace(",", "."));
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** The size a machine is called by: the one its name states ("Commercial Heat Pump 23 kW"), else its capacity; null when neither. */
+export function machineNominalSize(product: Pick<CatalogProduct, "name" | "modelCode" | "heatingCapacityKw">): number | null {
+  return capacityInText(product.name) ?? machineCapacity(product);
 }
 
 /**
@@ -246,7 +261,7 @@ function mentionsAll(product: CatalogProduct, words: readonly string[]): boolean
  * The sizes in kW a machine is known by: the capacity kept on the product, and the one its name or model code states. They
  * are the same for most machines; a "23 kW" machine whose sheet says 23.3 kW is found by typing either.
  */
-function machineSizes(product: CatalogProduct): number[] {
+export function machineSizes(product: CatalogProduct): number[] {
   if (product.isSparePart) return [];
   const sizes = [machineCapacity(product), capacityInText(product.name), capacityInText(product.modelCode)];
   return sizes.filter((s): s is number => s !== null);
