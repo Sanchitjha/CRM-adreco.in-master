@@ -207,10 +207,23 @@ model writes it instead. Either way the CRM works, so this can wait until after 
 
 **What is sent.** The lead's stage, product category and budget, how long ago it was created and last followed up,
 whether a site survey and a quotation exist, and the requirement notes with email addresses, phone numbers and links
-removed (and cut to 600 characters). **Never** the customer's name, phone number or email address: the model writes the
-message with a placeholder and the CRM puts the name in afterwards. A name typed inside the free-text notes can still
-go along (the customer's own full name is replaced). Won and lost leads are not sent at all. Tell the client this
-before switching it on.
+removed (and cut to 600 characters). Also:
+
+- **The last three follow-up remarks**, newest first, each with how many days ago it was written (and its outcome, if
+  one was chosen), cleaned the same way and cut to 300 characters each. This is how the next advice remembers what was
+  said and agreed last time.
+- **The item table of up to two quotations uploaded under Documents** (the newest two whose type or file name says
+  quotation, proposal or BOQ). A PDF is read in the browser when it is uploaded and its text is kept in the database
+  (`Document.extractedText`, never shown on a page). Only the part from the item table onward is sent (items, totals,
+  terms), so the customer's name, address and contact block above it never goes; the same cleaning as the notes applies
+  to the rest, and each document is cut to 1,500 characters. Documents uploaded before this existed carry a **Let the AI
+  read this** button. A scanned PDF has no text, so nothing is kept or sent for it. Other kinds of document (survey
+  reports, purchase orders, payment proofs) are never sent.
+
+**Never** the customer's name, phone number or email address: the model writes the message with a placeholder and the
+CRM puts the name in afterwards. A name typed inside the free-text notes or a remark can still go along (the customer's
+own full name is replaced). Won and lost leads are not sent at all. Tell the client this before switching it on,
+including that the text of her uploaded quotations now goes to the AI company.
 
 **How often.** The answer is saved for each lead and asked for again only when what the model is told changes (for
 example a follow-up is logged, so the number of days changes) or after a day. A **Refresh advice** button on the lead

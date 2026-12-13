@@ -412,6 +412,9 @@ model Document {
   uploadedBy   User?          @relation(fields: [uploadedById], references: [id])
   uploadedAt   DateTime?
   notes        String?
+  /// The text of the file when it is a PDF, read in the browser after it was uploaded (see saveDocumentText). It is used only
+  /// by the AI advisor, which is told the item table of a quotation; it is never shown on a page.
+  extractedText String?
   createdAt    DateTime       @default(now())
 
   @@index([leadId])

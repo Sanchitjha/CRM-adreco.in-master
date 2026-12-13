@@ -362,6 +362,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
                 fileName: d.fileName,
                 uploadedAt: d.uploadedAt ? d.uploadedAt.toISOString() : null,
                 uploadedByName: d.uploadedBy?.name ?? null,
+                hasText: Boolean(d.extractedText),
               }),
             )}
           />

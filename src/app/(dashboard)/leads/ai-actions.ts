@@ -19,9 +19,14 @@ export async function refreshLeadAdvice(_prevState: ActionState, formData: FormD
     where: { id: leadId },
     include: {
       currentDepartment: { select: { name: true } },
-      followUps: { orderBy: { followUpDate: "desc" }, select: { followUpDate: true } },
+      followUps: { orderBy: { followUpDate: "desc" }, select: { followUpDate: true, note: true, outcome: true } },
       siteSurveys: { select: { id: true } },
       quotations: { orderBy: { createdAt: "desc" }, select: { grandTotal: true } },
+      // Only the documents whose text was read: the advisor is told the item table of the quotations among them.
+      documents: {
+        where: { extractedText: { not: null } },
+        select: { docType: true, fileName: true, extractedText: true, uploadedAt: true },
+      },
     },
   });
   if (

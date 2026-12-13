@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { FileText, Upload, ExternalLink, Plus } from "lucide-react";
+import { FileText, Upload, ExternalLink, Plus, Sparkles, Check } from "lucide-react";
 import type { DocumentStatus } from "@prisma/client";
 import {
   addCustomDocumentRequirement,
   confirmUpload,
   requestDownloadUrl,
   requestUploadUrl,
+  saveDocumentText,
   updateDocumentStatus,
 } from "@/app/(dashboard)/leads/document-actions";
+import { isPdfFile, pdfText } from "@/components/leads/pdf-text";
 
 export type DocumentRow = {
   id: string;
@@ -18,6 +20,8 @@ export type DocumentRow = {
   fileName: string | null;
   uploadedAt: string | null;
   uploadedByName: string | null;
+  /** Whether the text of the file (a PDF) was read, so that the AI advisor knows what is in it. */
+  hasText: boolean;
 };
 
 const STATUS_OPTIONS: DocumentStatus[] = ["REQUIRED", "RECEIVED", "SUBMITTED", "APPROVED"];
@@ -54,6 +58,18 @@ export function DocumentsSection({
   );
 }
 
+/** Reads the text of a PDF and keeps it for the AI advisor; says what came of it (never throws, so an upload is never undone by it). */
+async function keepText(documentId: string, data: ArrayBuffer): Promise<string | null> {
+  try {
+    const text = await pdfText(data);
+    if (text.trim() === "") return "No text could be read from this PDF (it may be a scan), so the AI cannot use it.";
+    await saveDocumentText(documentId, text);
+    return null;
+  } catch {
+    return "The file is saved, but its text could not be read for the AI.";
+  }
+}
+
 function DocumentItem({ doc }: { doc: DocumentRow }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -71,8 +87,29 @@ function DocumentItem({ doc }: { doc: DocumentRow }) {
         const res = await fetch(url, { method: "PUT", body: file, headers: { "Content-Type": contentType } });
         if (!res.ok) throw new Error("Upload to storage failed.");
         await confirmUpload(doc.id, key, file.name);
+        // A PDF is read right here, from the file in hand, so the AI advisor can use what is in it.
+        if (isPdfFile(file.name, file.type)) {
+          const problem = await keepText(doc.id, await file.arrayBuffer());
+          if (problem) setError(problem);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed.");
+      }
+    });
+  }
+
+  /** For a PDF uploaded before the AI could read documents: fetch it from storage, read it here, keep its text. */
+  function handleLetAiRead() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const url = await requestDownloadUrl(doc.id);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("The file could not be fetched from storage.");
+        const problem = await keepText(doc.id, await res.arrayBuffer());
+        if (problem) setError(problem);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "The file could not be read.");
       }
     });
   }
@@ -114,6 +151,12 @@ function DocumentItem({ doc }: { doc: DocumentRow }) {
             {doc.uploadedAt ? ` on ${new Date(doc.uploadedAt).toLocaleDateString("en-IN")}` : ""}
           </p>
         )}
+        {doc.fileName && isPdfFile(doc.fileName) && doc.hasText && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-emerald-700" data-testid="ai-read">
+            <Check className="size-3" />
+            The AI has read this document
+          </p>
+        )}
         {error && <p className="mt-0.5 text-xs text-rose-600">{error}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -130,6 +173,18 @@ function DocumentItem({ doc }: { doc: DocumentRow }) {
             </option>
           ))}
         </select>
+        {doc.fileName && isPdfFile(doc.fileName) && !doc.hasText && (
+          <button
+            type="button"
+            onClick={handleLetAiRead}
+            disabled={pending}
+            title="Reads the text of this PDF so that the AI advisor knows what is in it"
+            className="btn btn-secondary btn-sm"
+          >
+            <Sparkles className="size-3.5" />
+            {pending ? "Reading…" : "Let the AI read this"}
+          </button>
+        )}
         {doc.fileName ? (
           <button type="button" onClick={handleDownload} disabled={pending} className="btn btn-secondary btn-sm">
             <ExternalLink className="size-3.5" />
