@@ -40,9 +40,10 @@ export async function confirmUpload(documentId: string, s3Key: string, fileName:
   const { session, document, allowed } = await loadDocumentWithAccess(documentId);
   if (!document || !allowed || !session?.user) throw new Error("You do not have access to this document.");
 
+  // A new file has none of the text of the one before it: it is read again by the browser after this.
   await prisma.document.update({
     where: { id: documentId },
-    data: { s3Key, fileName, status: "RECEIVED", uploadedById: session.user.id, uploadedAt: new Date() },
+    data: { s3Key, fileName, status: "RECEIVED", uploadedById: session.user.id, uploadedAt: new Date(), extractedText: null },
   });
 
   await logActivity({
@@ -54,6 +55,36 @@ export async function confirmUpload(documentId: string, s3Key: string, fileName:
   });
 
   revalidatePath(`/leads/${document.leadId}`);
+}
+
+/** The most text of one document that is kept: a quotation of many pages is far less than this. */
+const MAX_DOCUMENT_TEXT = 60_000;
+
+/**
+ * Keeps the text of an uploaded PDF, which the browser read, so that the AI advisor can be told what a quotation offered (it
+ * is told only the item table, with personal details taken out: see src/lib/ai.ts). The text is never shown on a page. Whoever
+ * may change the document may do this; a text that is empty (a scan has none) clears what was kept.
+ */
+export async function saveDocumentText(documentId: string, text: string): Promise<{ characters: number }> {
+  const { session, document, allowed } = await loadDocumentWithAccess(documentId);
+  if (!document || !allowed || !session?.user) throw new Error("You do not have access to this document.");
+  if (!document.s3Key) throw new Error("Upload the file first.");
+  if (typeof text !== "string") throw new Error("There is no text to keep.");
+
+  // Postgres cannot keep a NUL character, which some PDFs hold.
+  const kept = text.replace(/\u0000/g, "").trim().slice(0, MAX_DOCUMENT_TEXT);
+  await prisma.document.update({ where: { id: documentId }, data: { extractedText: kept === "" ? null : kept } });
+
+  await logActivity({
+    userId: session.user.id,
+    action: "DOCUMENT_TEXT_READ",
+    entityType: "Document",
+    entityId: documentId,
+    details: { fileName: document.fileName ?? "", leadId: document.leadId, characters: kept.length },
+  });
+
+  revalidatePath(`/leads/${document.leadId}`);
+  return { characters: kept.length };
 }
 
 export async function updateDocumentStatus(documentId: string, status: DocumentStatus) {
