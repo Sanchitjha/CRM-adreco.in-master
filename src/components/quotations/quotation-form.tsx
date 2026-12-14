@@ -20,9 +20,10 @@ import {
   type QuoteRow,
 } from "@/lib/quotation-lines";
 import { addProductPoints, pointRows, pointsText, type PointRow } from "@/lib/quotation-points";
+import { replaceNotePoints } from "@/lib/starter-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
-import { emptySelectionLists, type SelectionLists } from "@/lib/selection-lists";
+import { emptySelectionLists, type QuotationSystemType, type SelectionLists } from "@/lib/selection-lists";
 import { GuidedItemPicker } from "@/components/quotations/guided-item-picker";
 import { PointsEditor } from "@/components/quotations/points-editor";
 import { SUGGESTED_FOR_QUOTATION } from "@/components/quotations/suggested-points";
@@ -99,8 +100,17 @@ export function QuotationForm({
   const [title, setTitle] = useState(existing?.title ?? "");
   const [titleNote, setTitleNote] = useState<string | null>(null);
   const [showPrices, setShowPrices] = useState(existing?.showPrices ?? true);
-  // A new quotation starts with the company's standard points; a saved one with its own.
-  const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : standardPoints.map((row) => ({ ...row }))));
+  const [system, setSystem] = useState<QuotationSystemType>(() =>
+    existing?.title && /\b(?:space\s+heating|heating\s+and\s+cooling)\b/i.test(existing.title) ? "SPACE_HEATING" : "WATER_HEATING",
+  );
+  // A new quotation starts with the company's standard points, using Water Heating Note points (without FCU line) when starting in Water Heating mode.
+  const [points, setPoints] = useState<PointRow[]>(() =>
+    existing
+      ? pointRows(existing.terms)
+      : standardPoints.length > 0
+        ? replaceNotePoints(standardPoints.map((row) => ({ ...row })), "WATER_HEATING")
+        : [],
+  );
   // A heat pump added by typing its capacity: what was typed, what came of it, and the machines to choose from when several match.
   const [capacity, setCapacity] = useState("");
   const [capacityNote, setCapacityNote] = useState<string | null>(null);
@@ -231,11 +241,20 @@ export function QuotationForm({
     setCapacity("");
     announceMachine(product);
   }
+  function handleSystemChange(nextSystem: QuotationSystemType) {
+    setSystem(nextSystem);
+    setPoints((ps) => (ps.length > 0 ? replaceNotePoints(ps, nextSystem) : ps));
+    setTitle((prev) => {
+      if (!prev.trim()) return prev;
+      const targetTag = nextSystem === "WATER_HEATING" ? "(Water Heating System)" : "(Space Heating System)";
+      return prev.replace(/\((?:Water Heating System|Space Heating System|Heating and Cooling System)\)/i, targetTag);
+    });
+  }
   /** Fills the title line from the heat pumps on the quotation, in the words of the company's proposals; it stays editable. */
   function suggestTitle() {
-    const suggested = suggestQuotationTitle(rows, products);
+    const suggested = suggestQuotationTitle(rows, products, system);
     if (suggested === null) {
-      setTitleNote("Add a heat pump from the catalog first, and the title is made from it. Or type the title yourself.");
+      setTitleNote("Add a heat pump first, and the title is made from it. Or type the title yourself.");
       return;
     }
     setTitle(suggested);
@@ -407,15 +426,26 @@ export function QuotationForm({
           </div>
         </div>
 
-        {/* Step by step, in the order of the company's sheet: a heat pump (type, then capacity), a tank or a pipe. */}
+        {/* Step by step, in the order of the company's sheet: heat pump, tank, pumps, control panel, plumbing, accessories. */}
         <GuidedItemPicker
           products={products}
           lists={selectionLists ?? NO_LISTS}
+          system={system}
+          onSystemChange={handleSystemChange}
           onPickMachine={(product) => {
             pickProduct(product);
             if (!product.isSparePart) announceMachine(product);
           }}
           onAddRow={(row) => setRows((rs) => appendLine(rs, row))}
+          onAddRows={(newRows) =>
+            setRows((rs) =>
+              newRows.reduce((acc, row) => {
+                const text = row.description.trim();
+                if (acc.some((r) => r.description.trim() === text)) return acc;
+                return appendLine(acc, row);
+              }, rs),
+            )
+          }
           onNote={showNote}
         />
 
