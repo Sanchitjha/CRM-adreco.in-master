@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { COMMERCIAL_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
+import { COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
 import {
   capacityChoices,
+  circulationPumpRow,
+  commissioningRow,
+  controlPanelRow,
+  heatPumpAccessoriesRow,
   heatPumpTypeOf,
   machineForSelection,
   pipeRow,
   plainHeatPumpRow,
+  plumbingRow,
+  pressurePumpRow,
+  returnLinePumpRow,
+  tankAccessoriesRow,
   tankRow,
+  waterHeatingTankRow,
 } from "@/lib/guided-items";
 import { SELECTION_DEFAULTS } from "@/lib/selection-lists";
 import { appendLine, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
@@ -37,9 +46,8 @@ const made = (id: string, name: string, category: string | null, kw: number | nu
 });
 
 const catalog: CatalogProduct[] = [
-  ...[...COMMERCIAL_MACHINES, ...EVI_MACHINES].map(product),
+  ...[...DOMESTIC_MACHINES, ...COMMERCIAL_MACHINES, ...EVI_MACHINES].map(product),
   made("pool22", "Pool Heat Pump 22 kW", "Swimming Pool Heat Pump", 22),
-  made("dom5", "Domestic Heat Pump 5 kW", "Domestic Heat Pump", 5),
   made("r68", "R290 Heat Pump 68 kW", "R 290 Heat Pump", 68),
   made("spare-evi", "EVI compressor 36 kW class", "EVI Heat Pump", 36, true),
   made("central", "Central heating system 52 kW", "Heat Pump Central Heating System", 52),
@@ -74,9 +82,12 @@ describe("machineForSelection", () => {
 
   it("finds the machine of the type and size", () => {
     expect(pick("COMMERCIAL", 37)).toBe("builtin-commercial-37");
+    expect(pick("EVI", 10)).toBe("builtin-evi-10");
     expect(pick("EVI", 53)).toBe("builtin-evi-53");
     expect(pick("EVI", 108)).toBe("builtin-evi-108");
-    expect(pick("DOMESTIC", 5)).toBe("dom5");
+    expect(pick("DOMESTIC", 5)).toBe("builtin-domestic-5");
+    expect(pick("DOMESTIC", 7)).toBe("builtin-domestic-7");
+    expect(pick("DOMESTIC", 10)).toBe("builtin-domestic-10");
     expect(pick("POOL", 22)).toBe("pool22");
     expect(pick("R290", 68)).toBe("r68");
   });
@@ -92,7 +103,6 @@ describe("machineForSelection", () => {
   });
 
   it("finds nothing when the catalog has no machine of that type and size", () => {
-    expect(pick("EVI", 10)).toBeNull();
     expect(pick("EVI", 18)).toBeNull();
     expect(pick("COMMERCIAL", 36)).toBeNull(); // 37 is a kW away
     expect(pick("DOMESTIC", 3.5)).toBeNull();
@@ -142,14 +152,14 @@ describe("capacityChoices", () => {
 });
 
 describe("plainHeatPumpRow, a size the catalog has no machine for yet", () => {
-  it("uses the standard wording with the size, as any machine does, and starts without a price", () => {
-    expect(plainHeatPumpRow("EVI", 10)).toEqual({
+  it("uses the standard wording with the size and working temperature range, and starts without a price", () => {
+    expect(plainHeatPumpRow("EVI", 18)).toEqual({
       description:
-        "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 10 kW",
+        "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 18 kW, working Temperature -25°C to 43°C",
       quantity: "1",
       unitPrice: "",
     });
-    expect(plainHeatPumpRow("DOMESTIC", 3.5).description).toContain("Output: 3.5 kW");
+    expect(plainHeatPumpRow("DOMESTIC", 3.5).description).toContain("Output: 3.5 kW, working Temperature -7°C to 43°C");
   });
 
   it("is only the name for a swimming pool heat pump, which has no standard wording", () => {
@@ -237,5 +247,51 @@ describe("appendLine", () => {
   it("does not replace a row that has a specification only", () => {
     const rows = [{ ...blank, specification: "A: b" }];
     expect(appendLine(rows, line)).toEqual([...rows, line]);
+  });
+});
+
+describe("Water Heating System item builders", () => {
+  it("builds a Water Heating tank line matching Adreco's proposal wording", () => {
+    const row = waterHeatingTankRow({
+      moc: "MS",
+      dishThickness: "6",
+      shellThickness: "6",
+      manhole: "450 mm",
+      portSize: "100 mm",
+      testPressure: "4 kg/cm2",
+      capacity: "7000",
+      insulation: ["LRB 50 mm"],
+      cladding: "0.46 mm Aluminum Cladding",
+    });
+    expect(row.description).toBe(
+      "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm and 6 mm, Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 kg/cm2, Capacity: 7000 liters, Onsite Insulation: LRB 50 mm and 0.46 mm Aluminum Cladding.",
+    );
+  });
+
+  it("builds control panel, circulation pump, return line pump (with PT 100 wire), plumbing, pressure pump, and accessories lines", () => {
+    expect(controlPanelRow({}).description).toContain("IP65 Double door Control panel (1 Unit)");
+    expect(controlPanelRow({}).description).toContain("Parts Make: L&T");
+    expect(circulationPumpRow({ make: "Grundfos", model: "CM 10-1", flow: "10000 LPH", head: "13.6 meter" }).description).toBe(
+      "Primary Circulation Pump Make: Grundfos (CM 10-1), Flow: 10000 LPH @ 13.6 meter Head, SS 304 Impeller.",
+    );
+    expect(returnLinePumpRow({ make: "Grundfos", flow: "3000 LPH", head: "15 meter" }).description).toContain("including RTD sensor probe and PT 100 wire.");
+    expect(plumbingRow({ moc: "CPVC", make: "Supreme" }).description).toContain("CPVC Plumbing material for Heat Pump and Tank Interconnection only");
+    expect(
+      pressurePumpRow({
+        configKey: "2+1",
+        make: "Grundfos",
+        flow: "48000 LPH",
+        head: "19 Meter",
+        expansionTank: "Pressure Vessel 100 Liters (2 Nos.)",
+        headerType: "SS 304",
+        controls: ["Pressure Transmitter", "Pressure Switch"],
+        drive: "VFD",
+      }).description,
+    ).toContain("2 Working & 1 standby Contains 3 Units of pump");
+    expect(tankAccessoriesRow({ heaterKw: "6", units: "5 Units" }).description).toBe(
+      "Compulsory Accessories of Tank: Temperature & Pressure Gauge, ARV, Back Up Heater: 6 kW x 5 Units with Thermostat.",
+    );
+    expect(heatPumpAccessoriesRow().description).toContain("Primary Circulation Pump: MS Stand & Anti-vibration Pad");
+    expect(commissioningRow().description).toContain("installing, testing, commissioning, and supervision");
   });
 });
