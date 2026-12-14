@@ -78,7 +78,7 @@ const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
   { key: "maxWater", label: /^maximum water temperature\b/i, unit: /^°c\b/i },
   { key: "range", label: /^outdoor temperature operating limit\b/i, unit: /^°c\b/i },
   { key: "protection", label: /^degree of protection\b/i },
-  { key: "weight", label: /^net weight\b/i, unit: /^kg\b/i },
+  { key: "weight", label: /^(?:net|gross) weight\b/i, unit: /^kg\b/i },
   { key: "length", label: /^length\b/i, unit: /^m\s?m\b/i },
   { key: "width", label: /^width\b/i, unit: /^m\s?m\b/i },
   { key: "height", label: /^height\b/i, unit: /^m\s?m\b/i },
