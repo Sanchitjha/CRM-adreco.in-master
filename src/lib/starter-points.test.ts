@@ -11,7 +11,7 @@ import {
   pointsText,
   rowsFromPastedText,
 } from "./quotation-points";
-import { machineFromForm, starterMachinePoints, starterStandardPoints } from "./starter-points";
+import { machineFromForm, replaceNotePoints, starterMachinePoints, starterStandardPoints, WATER_HEATING_NOTE_POINTS } from "./starter-points";
 
 describe("the suggested standard points", () => {
   const rows = starterStandardPoints();
@@ -227,5 +227,22 @@ describe("the suggested points of a machine", () => {
     data.set("cop", "4.4");
     expect(machineFromForm(data)).toEqual({ name: "EVI Heat Pump 30 kW", heatingCapacityKw: "30", inputPowerKw: "6.5", cop: "4.4" });
     expect(machineFromForm(new FormData())).toEqual({ name: null, heatingCapacityKw: null, inputPowerKw: null, cop: null });
+  });
+});
+
+describe("replaceNotePoints", () => {
+  it("replaces the # Note block with the 4 Water Heating note points (removing FCU plumbing) without touching later sections", () => {
+    const standard = starterStandardPoints();
+    const wh = replaceNotePoints(standard, "WATER_HEATING");
+    expect(wh[0]).toEqual({ heading: true, text: "Note" });
+    expect(wh.slice(1, 5).map((r) => r.text)).toEqual([...WATER_HEATING_NOTE_POINTS]);
+    expect(wh[5]).toEqual({ heading: true, text: "Payment Terms" });
+    expect(wh.some((r) => /FCU/i.test(r.text))).toBe(false);
+  });
+
+  it("restores the 5 Space Heating note points when switching back to Space Heating", () => {
+    const wh = replaceNotePoints(starterStandardPoints(), "WATER_HEATING");
+    const sh = replaceNotePoints(wh, "SPACE_HEATING");
+    expect(sh.slice(0, 6)).toEqual(starterStandardPoints().slice(0, 6));
   });
 });
