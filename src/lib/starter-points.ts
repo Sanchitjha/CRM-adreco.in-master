@@ -1,4 +1,5 @@
 import type { PointRow } from "@/lib/quotation-points";
+import type { QuotationSystemType } from "@/lib/selection-lists";
 
 /**
  * Ready-made quotation points to start from, so that nobody has to type a whole set of terms: the Note that closes the
@@ -10,6 +11,42 @@ import type { PointRow } from "@/lib/quotation-points";
 
 const heading = (text: string): PointRow => ({ heading: true, text });
 const point = (text: string): PointRow => ({ heading: false, text });
+
+/** The 4 Note points from "Water Heating System CRM.pdf" (no FCU building plumbing line). */
+export const WATER_HEATING_NOTE_POINTS: readonly string[] = [
+  "Unloading, shifting and positioning of Storage tank & Heat pump is at client scope and is not added in the above commercials.",
+  "Civil work is under client scope of work and not added in above commercial.",
+  "Transportation charges have to be paid by client on actual and not added in above commercial.",
+  "Accommodation and Food for installation engineers has to be provided by Client.",
+];
+
+/** The 5 Note points for Space Heating quotations (includes the FCU building plumbing line). */
+export const SPACE_HEATING_NOTE_POINTS: readonly string[] = [
+  "Unloading, Shifting and Placement of above system is at client scope and not added in above commercials.",
+  "Transportation charges have to be paid by client at actuals.",
+  "Any Civil work required is under client scope.",
+  "Building Plumbing Line for FCU's is under client scope.",
+  "Accommodation and Food for installation engineers has to be provided by Client.",
+];
+
+/**
+ * Replaces the `# Note` section (or prepends one when missing) with the Note points for the chosen quotation system,
+ * leaving all other sections (Payment Terms, Warranty, Scope of work, machine notes) untouched.
+ */
+export function replaceNotePoints(rows: readonly PointRow[], system: QuotationSystemType): PointRow[] {
+  const targetNotes = (system === "WATER_HEATING" ? WATER_HEATING_NOTE_POINTS : SPACE_HEATING_NOTE_POINTS).map(point);
+  const noteHeadingIndex = rows.findIndex((r) => r.heading && /^note$/i.test(r.text.trim()));
+  if (noteHeadingIndex === -1) {
+    return [heading("Note"), ...targetNotes, ...rows];
+  }
+  let nextHeading = rows.findIndex((r, idx) => idx > noteHeadingIndex && r.heading);
+  if (nextHeading === -1) nextHeading = rows.length;
+  return [
+    ...rows.slice(0, noteHeadingIndex + 1),
+    ...targetNotes,
+    ...rows.slice(nextHeading),
+  ];
+}
 
 /**
  * The terms and conditions every new quotation starts with, once an administrator has loaded and saved them. They are the
