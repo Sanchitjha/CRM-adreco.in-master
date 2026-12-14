@@ -12,7 +12,13 @@ import {
 } from "@/lib/selection-lists";
 
 const MIGRATION = "20261212100300_seed_selection_options";
+const MIGRATION_WH = "20261214100100_seed_water_heating_selection_options";
 const sql = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", MIGRATION, "migration.sql"), "utf8");
+const sqlWh = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", MIGRATION_WH, "migration.sql"), "utf8");
+const ORIGINAL_GROUPS = SELECTION_GROUP_KEYS.filter(
+  (g) => !["TANK_TEST_PRESSURE", "PUMP_MAKE", "PRESSURE_HEADER_TYPE", "PLUMBING_MOC", "PLUMBING_MAKE"].includes(g),
+);
+const WH_GROUPS = ["TANK_TEST_PRESSURE", "PUMP_MAKE", "PRESSURE_HEADER_TYPE", "PLUMBING_MOC", "PLUMBING_MAKE"] as const;
 
 describe("the lists of the company's 'For CRM' sheet", () => {
   it("are the heat pump types and capacities the sheet gives, in its order", () => {
@@ -39,7 +45,7 @@ describe("the lists of the company's 'For CRM' sheet", () => {
 
   it("have each type's capacity list among the groups, and a name under Settings for every group", () => {
     expect(HEAT_PUMP_TYPES.every((t) => SELECTION_GROUP_KEYS.includes(t.group))).toBe(true);
-    expect(SELECTION_GROUP_KEYS).toHaveLength(12);
+    expect(SELECTION_GROUP_KEYS).toHaveLength(17);
     for (const group of SELECTION_GROUP_KEYS) {
       expect(SELECTION_GROUP_META[group].label, group).not.toBe("");
       expect(SELECTION_GROUP_META[group].placeholder, group).not.toBe("");
@@ -78,7 +84,7 @@ describe(`the migration ${MIGRATION}`, () => {
   const tuples = [...sql.matchAll(/\('(seed-[^']+)', '([A-Z0-9_]+)', '([^']*)', (\d+), (true|false)\)/g)];
 
   it("saves every value of every list, in the order of the lists", () => {
-    const expected = SELECTION_GROUP_KEYS.flatMap((group) => SELECTION_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
+    const expected = ORIGINAL_GROUPS.flatMap((group) => SELECTION_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
     expect(tuples.map((t) => t.slice(1))).toEqual(expected);
     expect(tuples).toHaveLength(64);
   });
@@ -93,6 +99,15 @@ describe(`the migration ${MIGRATION}`, () => {
   });
 
   it("writes only groups that are Settings pick-lists", () => {
-    expect(new Set(tuples.map((t) => t[2]))).toEqual(new Set(SELECTION_GROUP_KEYS));
+    expect(new Set(tuples.map((t) => t[2]))).toEqual(new Set(ORIGINAL_GROUPS));
+  });
+});
+
+describe(`the migration ${MIGRATION_WH}`, () => {
+  const tuples = [...sqlWh.matchAll(/\('(seed-[^']+)', '([A-Z0-9_]+)', '([^']*)', (\d+), (true|false)\)/g)];
+
+  it("saves all Water Heating pick-list values in order", () => {
+    const expected = WH_GROUPS.flatMap((group) => SELECTION_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
+    expect(tuples.map((t) => t.slice(1))).toEqual(expected);
   });
 });
