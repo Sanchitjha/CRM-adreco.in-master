@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMMERCIAL_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
+import { COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
 import { buildSpecification, machineLineText } from "@/lib/product-spec";
 import { addCatalogLine, machinesByCapacity, parseMachineQuery, type CatalogProduct } from "@/lib/quotation-lines";
 
@@ -199,7 +199,8 @@ describe("a built-in machine on a quotation", () => {
 
 describe.each([
   { migration: "20261212100100_seed_commercial_machines", machines: COMMERCIAL_MACHINES },
-  { migration: "20261212100200_seed_evi_machines", machines: EVI_MACHINES },
+  { migration: "20261212100200_seed_evi_machines", machines: EVI_MACHINES.filter((m) => m.sizeKw !== 10) },
+  { migration: "20261214100000_seed_domestic_and_evi_10_machines", machines: [...DOMESTIC_MACHINES, ...EVI_MACHINES.filter((m) => m.sizeKw === 10)] },
 ])("the migration $migration", ({ migration, machines }) => {
   const sql = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", migration, "migration.sql"), "utf8");
   /** One machine of the VALUES list: ('id', 'name', 'code', 'category', kw, input, cop, 'refrigerant', 'compressor', 'exchanger', 'range', $spec$...$spec$). */
