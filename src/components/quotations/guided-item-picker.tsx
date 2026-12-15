@@ -1,130 +1,46 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { capacityChoices, machineForSelection, pipeRow, plainHeatPumpRow, tankRow } from "@/lib/guided-items";
 import type { CatalogProduct, QuoteRow } from "@/lib/quotation-lines";
+import { InsulationChoice, PickOrType, Step } from "@/components/quotations/picker-parts";
+import { WATER_HEATING_KINDS, WaterHeatingLineForm, type WaterHeatingKind } from "@/components/quotations/water-heating-forms";
 import { HEAT_PUMP_TYPES, type HeatPumpTypeKey, type SelectionLists } from "@/lib/selection-lists";
+import type { SystemType } from "@/lib/water-heating";
 
-type Kind = "HEAT_PUMP" | "TANK" | "PIPE";
+type Kind = "HEAT_PUMP" | "TANK" | "PIPE" | WaterHeatingKind;
 
-const KINDS: { key: Kind; label: string }[] = [
+/** What can be added to a space heating quotation: a heat pump, a tank, a pipe. */
+const SPACE_HEATING_KINDS: { key: Kind; label: string }[] = [
   { key: "HEAT_PUMP", label: "Heat pump" },
   { key: "TANK", label: "Tank" },
   { key: "PIPE", label: "Pipe" },
 ];
 
-/** One numbered step: the order the company's sheet gives, left to right. */
-function Step({ n, label, htmlFor, children }: { n: number; label: string; htmlFor?: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <label htmlFor={htmlFor} className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-        <span className="flex size-4 items-center justify-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-600">{n}</span>
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-/** A list to choose one value from; when the company's list is empty, the value is typed instead. */
-function PickOrType({
-  id,
-  label,
-  options,
-  value,
-  onChange,
-  disabled,
-  typePlaceholder,
-}: {
-  id: string;
-  label: string;
-  options: readonly string[];
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  typePlaceholder: string;
-}) {
-  if (options.length === 0) {
-    return (
-      <input id={id} aria-label={label} className="input py-1.5 text-sm" value={value} disabled={disabled} placeholder={typePlaceholder} onChange={(e) => onChange(e.target.value)} />
-    );
-  }
-  return (
-    <select id={id} aria-label={label} className="select py-1.5 text-sm" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Choose…</option>
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** Insulation: two or three of the choices can be taken together. When the company's list is empty it is typed. */
-function InsulationChoice({
-  name,
-  label,
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  name: string;
-  label: string;
-  options: readonly string[];
-  value: string[];
-  onChange: (value: string[]) => void;
-  disabled?: boolean;
-}) {
-  if (options.length === 0) {
-    return (
-      <input
-        aria-label={label}
-        className="input py-1.5 text-sm"
-        value={value.join(", ")}
-        disabled={disabled}
-        placeholder="e.g. Nitrile 19 mm"
-        onChange={(e) => onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
-      />
-    );
-  }
-  return (
-    <fieldset aria-label={label} className="flex flex-wrap gap-x-3 gap-y-1" disabled={disabled}>
-      {options.map((o) => (
-        <label key={o} className="flex cursor-pointer items-center gap-1.5 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            name={name}
-            value={o}
-            checked={value.includes(o)}
-            onChange={(e) => onChange(e.target.checked ? [...value, o] : value.filter((v) => v !== o))}
-            className="size-4 rounded border-slate-300 accent-[var(--primary)]"
-          />
-          {o}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
+/** What can be added to a water heating quotation: a heat pump, then the lines of the company's water heating sheet. There is no pipe line. */
+const WATER_HEATING_PICKER_KINDS: { key: Kind; label: string }[] = [{ key: "HEAT_PUMP", label: "Heat pump" }, ...WATER_HEATING_KINDS];
 
 /**
  * Adds a heat pump, a tank or a pipe to the quotation by choosing one thing after another, in the order of the company's
  * "For CRM" sheet. A heat pump is its type and then its capacity (from that type's list): the catalog machine of that type and
- * size is put on the quotation with its line, rows and points, and a size without a machine yet makes a plain line. A tank
- * is its material, thickness, capacity, insulation and cladding, a pipe its material, diameter, insulation, cladding and
- * make; each makes one line with the choices under it. The first step comes first: the later ones wait for it.
+ * size is put on the quotation with its line, rows and points, and a size without a machine yet makes a plain line. On a
+ * space heating quotation a tank is its material, thickness, capacity, insulation and cladding, a pipe its material, diameter,
+ * insulation, cladding and make; each makes one line with the choices under it. On a water heating quotation the other lines
+ * are those of the company's water heating sheet (see water-heating-forms.tsx). The first step comes first: the later ones wait for it.
  */
 export function GuidedItemPicker({
   products,
   lists,
+  systemType,
   onPickMachine,
   onAddRow,
   onNote,
 }: {
   products: CatalogProduct[];
   lists: SelectionLists;
+  /** Which kind of quotation this is: it decides what can be added. */
+  systemType: SystemType;
   /** A catalog machine was chosen: put it on the quotation with everything it brings. */
   onPickMachine: (product: CatalogProduct) => void;
   /** A line of its own (a tank, a pipe, a size the catalog has no machine for). */
@@ -132,7 +48,11 @@ export function GuidedItemPicker({
   /** Tells the person what was added. */
   onNote: (text: string) => void;
 }) {
-  const [kind, setKind] = useState<Kind>("HEAT_PUMP");
+  const [chosenKind, setKind] = useState<Kind>("HEAT_PUMP");
+  const kinds = systemType === "WATER_HEATING" ? WATER_HEATING_PICKER_KINDS : SPACE_HEATING_KINDS;
+  // Changing the kind of quotation can take away the kind that was chosen (a pipe has no place on a water heating quotation).
+  const kind: Kind = kinds.some((k) => k.key === chosenKind) ? chosenKind : "HEAT_PUMP";
+  const waterHeating = systemType === "WATER_HEATING";
 
   // Heat pump
   const [hpType, setHpType] = useState<HeatPumpTypeKey | "">("");
@@ -201,8 +121,8 @@ export function GuidedItemPicker({
     <div className="mb-3 rounded-lg border border-[var(--border)] p-3" data-testid="guided-picker">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-slate-500">Add step by step</span>
-        <div role="group" aria-label="What to add" className="flex gap-1">
-          {KINDS.map((k) => (
+        <div role="group" aria-label="What to add" className="flex flex-wrap gap-1">
+          {kinds.map((k) => (
             <button
               key={k.key}
               type="button"
@@ -265,7 +185,11 @@ export function GuidedItemPicker({
         </div>
       )}
 
-      {kind === "TANK" && (
+      {waterHeating && kind !== "HEAT_PUMP" && (
+        <WaterHeatingLineForm key={kind} kind={kind as WaterHeatingKind} lists={lists} onAdd={onAddRow} onNote={onNote} />
+      )}
+
+      {!waterHeating && kind === "TANK" && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Step n={1} label="Material (MOC)" htmlFor="guidedTankMoc">
@@ -319,7 +243,7 @@ export function GuidedItemPicker({
         </div>
       )}
 
-      {kind === "PIPE" && (
+      {!waterHeating && kind === "PIPE" && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Step n={1} label="Material (MOC)" htmlFor="guidedPipeMoc">

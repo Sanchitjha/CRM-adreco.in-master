@@ -22,8 +22,8 @@ export const HEAT_PUMP_TYPES = [
 
 export type HeatPumpTypeKey = (typeof HEAT_PUMP_TYPES)[number]["key"];
 
-/** What the sheet lists, group by group, in the order of the sheet. A capacity is a number of kW written as text. */
-export const SELECTION_DEFAULTS = {
+/** What the "For CRM" sheet lists, group by group, in the order of the sheet. A capacity is a number of kW written as text. */
+export const SHEET_DEFAULTS = {
   HP_CAP_DOMESTIC: ["3.5", "5", "7", "10"],
   HP_CAP_COMMERCIAL: ["10", "18", "23", "37", "47", "71", "88", "102", "172"],
   HP_CAP_EVI: ["10", "18", "36", "53", "86", "108", "172"],
@@ -37,6 +37,39 @@ export const SELECTION_DEFAULTS = {
   PIPE_CLADDING: ["0.46 mm Aluminum Cladding", "0.38 mm Aluminum Cladding"],
   PIPE_MAKE: ["Supreme", "Prince", "Jindal", "SAIL"],
 } as const;
+
+/**
+ * What the company's "Water Heating System CRM" sheet adds for a water heating quotation: the tank materials it uses (a
+ * stainless 316 or a plastic tank is for a space heating project only), the test pressures, the pump makes and the models of a
+ * circulation pump with the flow and head of each ("CM 10-1: 10000 LPH @ 13.6 meter", which the picker reads to fill the
+ * flow and the head in), and the choices for the pressure pump (header, pressure switch or transmitter, VFD or fixed speed,
+ * how many work and how many stand by). They are saved as Settings pick-lists by the migration
+ * 20261214100300_seed_water_heating_options (a test keeps the two equal).
+ */
+export const WATER_HEATING_DEFAULTS = {
+  WH_TANK_MOC: ["MS", "SS 304"],
+  TANK_TEST_PRESSURE: ["1 kg/cm2", "2 kg/cm2", "3 kg/cm2", "4 kg/cm2", "5 kg/cm2", "6 kg/cm2", "7 kg/cm2", "8 kg/cm2", "9 kg/cm2", "10 kg/cm2"],
+  PUMP_MAKE: ["Grundfos", "CNP", "Lubi"],
+  PUMP_MODEL: [
+    "CM 3-2: 3000 LPH @ 13.5 meter",
+    "CM 3-3: 3000 LPH @ 20.6 meter",
+    "CM 5-2: 5000 LPH @ 14.8 meter",
+    "CM 5-3: 5000 LPH @ 22.7 meter",
+    "CM 10-1: 10000 LPH @ 13.6 meter",
+    "CM 10-2: 10000 LPH @ 27 meter",
+    "CM 15-1: 17000 LPH @ 14.7 meter",
+    "CM 15-2: 17000 LPH @ 29.6 meter",
+    "CM 25-1: 22000 LPH @ 16.1 meter",
+    "CM 25-2: 22000 LPH @ 32.6 meter",
+  ],
+  HEADER_TYPE: ["MS", "SS 304", "CPVC"],
+  PRESSURE_CONTROL: ["Pressure Switch", "Pressure Transmitter"],
+  DRIVE_TYPE: ["VFD", "Fixed Speed"],
+  PUMP_CONFIG: ["1 Working + 1 Standby", "2 Working + 1 Standby"],
+} as const;
+
+/** Every pick-list of the item picker: the sheet's, then the water heating ones. */
+export const SELECTION_DEFAULTS = { ...SHEET_DEFAULTS, ...WATER_HEATING_DEFAULTS } as const;
 
 export type SelectionGroup = keyof typeof SELECTION_DEFAULTS;
 export const SELECTION_GROUP_KEYS = Object.keys(SELECTION_DEFAULTS) as SelectionGroup[];
@@ -90,6 +123,34 @@ export const SELECTION_GROUP_META: Record<SelectionGroup, { label: string; descr
   },
   PIPE_CLADDING: { label: "Pipe cladding", description: "Offered for a pipe on a quotation.", placeholder: "e.g. GI Cladding" },
   PIPE_MAKE: { label: "Pipe makes", description: "Last step of a pipe on a quotation.", placeholder: "e.g. Astral" },
+  WH_TANK_MOC: {
+    label: "Water heating tank materials (MOC)",
+    description: "First step of a tank on a water heating quotation.",
+    placeholder: "e.g. SS 202",
+  },
+  TANK_TEST_PRESSURE: {
+    label: "Tank test pressures",
+    description: "The test pressure of a tank on a water heating quotation.",
+    placeholder: "e.g. 12 kg/cm2",
+  },
+  PUMP_MAKE: { label: "Pump makes", description: "The make of a circulation, return line or pressure pump.", placeholder: "e.g. Wilo" },
+  PUMP_MODEL: {
+    label: "Circulation pump models (with flow and head)",
+    description: "One to a line, written like CM 10-1: 10000 LPH @ 13.6 meter. Choosing a model fills the flow and the head in.",
+    placeholder: "e.g. CM 10-3: 10000 LPH @ 40 meter",
+  },
+  HEADER_TYPE: { label: "Pressure pump header types", description: "The header material of a pressure pump system.", placeholder: "e.g. GI" },
+  PRESSURE_CONTROL: {
+    label: "Pressure pump controls",
+    description: "Pressure switch or pressure transmitter; both can be chosen together.",
+    placeholder: "e.g. Pressure Gauge",
+  },
+  DRIVE_TYPE: { label: "Pressure pump drives", description: "VFD or fixed speed.", placeholder: "e.g. Soft Starter" },
+  PUMP_CONFIG: {
+    label: "Pressure pump arrangements",
+    description: "Written like 2 Working + 1 Standby; the number of pumps is worked out from it.",
+    placeholder: "e.g. 3 Working + 1 Standby",
+  },
 };
 
 /** True for the five capacity lists (their values are numbers of kW). */

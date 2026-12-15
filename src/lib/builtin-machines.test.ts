@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMMERCIAL_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
+import { COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_10_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
 import { buildSpecification, machineLineText } from "@/lib/product-spec";
 import { addCatalogLine, machinesByCapacity, parseMachineQuery, type CatalogProduct } from "@/lib/quotation-lines";
 
@@ -197,9 +197,66 @@ describe("a built-in machine on a quotation", () => {
   });
 });
 
+describe("the built-in domestic heat pumps (5, 7 and 10 kW) and the 10 kW EVI one", () => {
+  it("are the three domestic machines of the sheets, called by their size, with the company's DOM-<kW> code", () => {
+    expect(DOMESTIC_MACHINES.map((m) => m.name)).toEqual(["Domestic Heat Pump 5 kW", "Domestic Heat Pump 7 kW", "Domestic Heat Pump 10 kW"]);
+    expect(DOMESTIC_MACHINES.map((m) => m.modelCode)).toEqual(["DOM-5", "DOM-7", "DOM-10"]);
+    expect(DOMESTIC_MACHINES.every((m) => !m.modelCodeOnSheet && m.category === "Domestic Heat Pump")).toBe(true);
+    expect(DOMESTIC_MACHINES.map((m) => [m.heatingCapacityKw, m.inputPowerKw, m.cop])).toEqual([
+      [4.9, 1.34, 3.6],
+      [6.8, 1.87, 3.6],
+      [9.5, 2.61, 3.6],
+    ]);
+    expect(DOMESTIC_MACHINES.every((m) => m.operatingRange === "-7°C to 43°C")).toBe(true);
+  });
+
+  it("have the rows of their sheets, a blank cell (the 5 kW compressor quantity) having none", () => {
+    for (const m of DOMESTIC_MACHINES) {
+      expect(m.specification, m.name).toContain(`Heating capacity: ${m.heatingCapacityKw} kW`);
+      expect(m.specification, m.name).toContain("Power supply: 220V/50Hz/1PH");
+      expect(m.specification, m.name).toContain("Maximum water temperature: 60°C");
+    }
+    expect(DOMESTIC_MACHINES[0].specification.some((r) => r.startsWith("Compressor quantity"))).toBe(false);
+    expect(DOMESTIC_MACHINES[1].specification).toContain("Compressor quantity: 1");
+    expect(DOMESTIC_MACHINES.map((m) => m.specification.find((r) => r.startsWith("Net weight")))).toEqual(["Net weight: 60 kg", "Net weight: 64 kg", "Net weight: 89 kg"]);
+  });
+
+  it("have, for the 7 kW machine, the input power its sheet writes as \"1 .87\" (1.87)", () => {
+    expect(DOMESTIC_MACHINES[1].inputPowerKw).toBe(1.87);
+    expect(DOMESTIC_MACHINES[1].specification).toContain("Power input: 1.87 kW");
+  });
+
+  it("have the 10 kW EVI machine, which works down to -25°C and whose sheet prints its model code and a gross weight", () => {
+    const [evi] = EVI_10_MACHINES;
+    expect(EVI_10_MACHINES).toHaveLength(1);
+    expect(evi.name).toBe("EVI Heat Pump 10 kW");
+    expect(evi.modelCode).toBe("ARC/PW/EVI/10");
+    expect(evi.modelCodeOnSheet).toBe(true);
+    expect([evi.heatingCapacityKw, evi.inputPowerKw, evi.cop]).toEqual([10.3, 2.7, 3.81]);
+    expect(evi.operatingRange).toBe("-25°C to 43°C");
+    expect(evi.specification).toContain("Gross weight: 105 kg");
+    expect(evi.specification.some((r) => r.startsWith("Net weight"))).toBe(false);
+    expect(evi.specification.at(-1)).toMatch(/^Nominal test condition: /);
+  });
+
+  it("are found by their size, and bring the water heating line with their own temperature range", () => {
+    const catalog = [...DOMESTIC_MACHINES, ...EVI_10_MACHINES].map(catalogProduct);
+    expect(machinesByCapacity(catalog, 5).map((p) => p.name)).toEqual(["Domestic Heat Pump 5 kW"]);
+    expect(machinesByCapacity(catalog, 10).map((p) => p.name).sort()).toEqual(["Domestic Heat Pump 10 kW", "EVI Heat Pump 10 kW"]);
+    expect(machinesByCapacity(catalog, 10, ["evi"]).map((p) => p.name)).toEqual(["EVI Heat Pump 10 kW"]);
+    const line = (name: string) => catalog.find((p) => p.name === name)?.line;
+    expect(line("Domestic Heat Pump 7 kW")).toBe(
+      "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 6.8 kW, Input: 1.87 kW, working Temperature -7°C to 43°C",
+    );
+    expect(line("EVI Heat Pump 10 kW")).toContain("Output: 10.3 kW, Input: 2.7 kW, working Temperature -25°C to 43°C");
+  });
+});
+
 describe.each([
   { migration: "20261212100100_seed_commercial_machines", machines: COMMERCIAL_MACHINES },
   { migration: "20261212100200_seed_evi_machines", machines: EVI_MACHINES },
+  { migration: "20261214100100_seed_domestic_machines", machines: DOMESTIC_MACHINES },
+  { migration: "20261214100200_seed_evi_10_machine", machines: EVI_10_MACHINES },
 ])("the migration $migration", ({ migration, machines }) => {
   const sql = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", migration, "migration.sql"), "utf8");
   /** One machine of the VALUES list: ('id', 'name', 'code', 'category', kw, input, cop, 'refrigerant', 'compressor', 'exchanger', 'range', $spec$...$spec$). */

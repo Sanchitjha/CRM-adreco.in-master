@@ -53,11 +53,12 @@ describe("the company's built-in EVI heat pumps", () => {
     expect(EVI_MACHINES.some((m) => m.modelCodeOnSheet)).toBe(false);
   });
 
-  it("do not clash with the commercial machines (ids, codes, names), although 172 kW is both", () => {
-    expect(BUILTIN_MACHINES).toHaveLength(14);
-    expect(new Set(BUILTIN_MACHINES.map((m) => m.id)).size).toBe(14);
-    expect(new Set(BUILTIN_MACHINES.map((m) => m.modelCode.toLowerCase())).size).toBe(14);
-    expect(new Set(BUILTIN_MACHINES.map((m) => m.name.toLowerCase())).size).toBe(14);
+  it("do not clash with the other built-in machines (ids, codes, names), although 172 kW is both commercial and EVI", () => {
+    // Nine commercial, five EVI, three domestic and the 10 kW EVI one.
+    expect(BUILTIN_MACHINES).toHaveLength(18);
+    expect(new Set(BUILTIN_MACHINES.map((m) => m.id)).size).toBe(18);
+    expect(new Set(BUILTIN_MACHINES.map((m) => m.modelCode.toLowerCase())).size).toBe(18);
+    expect(new Set(BUILTIN_MACHINES.map((m) => m.name.toLowerCase())).size).toBe(18);
     expect(COMMERCIAL_MACHINES.some((m) => m.sizeKw === 172)).toBe(true);
     expect(EVI_MACHINES.some((m) => m.sizeKw === 172)).toBe(true);
   });

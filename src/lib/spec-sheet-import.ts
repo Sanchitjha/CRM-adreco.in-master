@@ -55,7 +55,7 @@ export function pageLines(items: readonly PageText[]): string[] {
 type RowKey =
   | "capacity" | "input" | "cop" | "supply" | "hotWater" | "compressor" | "compressorQty" | "fanType" | "fanQty" | "exchanger"
   | "refrigerant" | "refControl" | "defrost" | "flow" | "connection" | "sound" | "maxWater" | "range" | "protection"
-  | "weight" | "length" | "width" | "height" | "testCondition";
+  | "weight" | "grossWeight" | "length" | "width" | "height" | "testCondition";
 
 /** The rows that are read, all of them: a sheet's every row ends up in the machine's specification. A row's label starts its line. */
 const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
@@ -79,6 +79,7 @@ const ROWS: { key: RowKey; label: RegExp; unit?: RegExp }[] = [
   { key: "range", label: /^outdoor temperature operating limit\b/i, unit: /^°c\b/i },
   { key: "protection", label: /^degree of protection\b/i },
   { key: "weight", label: /^net weight\b/i, unit: /^kg\b/i },
+  { key: "grossWeight", label: /^gross weight\b/i, unit: /^kg\b/i },
   { key: "length", label: /^length\b/i, unit: /^m\s?m\b/i },
   { key: "width", label: /^width\b/i, unit: /^m\s?m\b/i },
   { key: "height", label: /^height\b/i, unit: /^m\s?m\b/i },
@@ -333,8 +334,9 @@ export function parseSpecSheet(lines: readonly string[], fileName: string): Pars
   const maxWater = number("maxWater");
   const maxWaterText = maxWater ? `${plain(maxWater.value)}°C` : null;
   const weightText = measured("weight", "kg");
+  const grossWeightText = measured("grossWeight", "kg");
   const [length, width, height] = (["length", "width", "height"] as const).map((k) => number(k)?.value ?? null);
-  if (!cells.has("weight")) warnings.push("The sheet has no net weight.");
+  if (!cells.has("weight") && !cells.has("grossWeight")) warnings.push("The sheet has no net weight.");
 
   // The specification: every row of the table, in the order of the sheet, one "Label: value" a line. A blank cell has nothing
   // to say and is left out (the warning above tells the administrator, who can type it on the machine later).
@@ -367,6 +369,7 @@ export function parseSpecSheet(lines: readonly string[], fileName: string): Pars
   addRow("Outdoor temperature operating limit", range);
   addRow("Degree of protection", cell("protection") === null ? null : tidy(cell("protection") as string));
   addRow("Net weight", weightText);
+  addRow("Gross weight", grossWeightText);
   addRow("Length", length === null ? null : `${plain(length)} mm`);
   addRow("Width", width === null ? null : `${plain(width)} mm`);
   addRow("Height", height === null ? null : `${plain(height)} mm`);

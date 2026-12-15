@@ -2,7 +2,8 @@
  * The company's heat pumps with every row of their technical sheets, as the CRM has them from the start.
  *
  * The nine commercial machines (10.2 to 172 kW) are put in the product catalog by the migration
- * 20261212100100_seed_commercial_machines, and the five EVI machines (36 to 172 kW) by 20261212100200_seed_evi_machines, so that nobody has to type
+ * 20261212100100_seed_commercial_machines, the five EVI machines (36 to 172 kW) by 20261212100200_seed_evi_machines, the three domestic machines
+ * (5, 7 and 10 kW) by 20261214100100_seed_domestic_machines and the 10 kW EVI machine by 20261214100200_seed_evi_10_machine, so that nobody has to type
  * them or pick their PDFs: a machine picked for a quotation brings all of its rows. This file is the same data in code, for the
  * tests and for anything that needs to know them; src/lib/builtin-machines.test.ts keeps the migrations and this list from
  * drifting apart. The rows are what the sheets say, read by src/lib/spec-sheet-import.ts and checked against the sheets
@@ -10,7 +11,7 @@
  *
  * Only the 10.2, 18 and 23 kW commercial sheets print a model code (ARC/PW/C/10.2, /18 and /23). A machine needs one, because
  * model codes are unique in the catalog, so the other six commercial machines follow the same pattern and the EVI machines
- * (whose sheets print none) are called EVI-<kW>; an administrator can change a code on the product's edit page at any time
+ * (whose sheets print none, except the 10 kW one) are called EVI-<kW> and the domestic ones DOM-<kW>; an administrator can change a code on the product's edit page at any time
  * (nothing else depends on it).
  */
 export type BuiltinMachine = {
@@ -588,8 +589,170 @@ export const EVI_MACHINES: readonly BuiltinMachine[] = [
   },
 ];
 
-/** Every built-in machine: the commercial ones, then the EVI ones. */
-export const BUILTIN_MACHINES: readonly BuiltinMachine[] = [...COMMERCIAL_MACHINES, ...EVI_MACHINES];
+export const DOMESTIC_MACHINES: readonly BuiltinMachine[] = [
+  {
+    id: "builtin-domestic-5",
+    sizeKw: 5,
+    name: "Domestic Heat Pump 5 kW",
+    modelCode: "DOM-5",
+    modelCodeOnSheet: false,
+    category: "Domestic Heat Pump",
+    heatingCapacityKw: 4.9,
+    inputPowerKw: 1.34,
+    cop: 3.6,
+    refrigerant: "R410A",
+    compressor: "Panasonic",
+    heatExchanger: "Shell in Tube",
+    operatingRange: "-7°C to 43°C",
+    specification: [
+      "Heating capacity: 4.9 kW",
+      "Power input: 1.34 kW",
+      "COP: 3.6",
+      "Power supply: 220V/50Hz/1PH",
+      "Compressor type/brand: Panasonic",
+      "Fan type: Axial",
+      "Fan quantity: 1",
+      "Heat exchanger: Shell in Tube",
+      "Refrigerant: R410A",
+      "Refrigerant control: Electronic expansion valve",
+      "Defrosting: Four way valve reverse defrosting",
+      "Nominal water flow: 1.8 m³/h",
+      "Water connection: 20 mm",
+      "Sound level: ≤ 50 dB(A)",
+      "Maximum water temperature: 60°C",
+      "Outdoor temperature operating limit: -7°C to 43°C",
+      "Degree of protection: IPX4",
+      "Net weight: 60 kg",
+      "Length: 985 mm",
+      "Width: 305 mm",
+      "Height: 520 mm",
+    ],
+  },
+  {
+    id: "builtin-domestic-7",
+    sizeKw: 7,
+    name: "Domestic Heat Pump 7 kW",
+    modelCode: "DOM-7",
+    modelCodeOnSheet: false,
+    category: "Domestic Heat Pump",
+    heatingCapacityKw: 6.8,
+    inputPowerKw: 1.87,
+    cop: 3.6,
+    refrigerant: "R410A",
+    compressor: "Panasonic",
+    heatExchanger: "Shell in Tube",
+    operatingRange: "-7°C to 43°C",
+    specification: [
+      "Heating capacity: 6.8 kW",
+      "Power input: 1.87 kW",
+      "COP: 3.6",
+      "Power supply: 220V/50Hz/1PH",
+      "Compressor type/brand: Panasonic",
+      "Compressor quantity: 1",
+      "Fan type: Axial",
+      "Fan quantity: 1",
+      "Heat exchanger: Shell in Tube",
+      "Refrigerant: R410A",
+      "Refrigerant control: Electronic expansion valve",
+      "Defrosting: Four way valve reverse defrosting",
+      "Nominal water flow: 3.1 m³/h",
+      "Water connection: 20 mm",
+      "Sound level: ≤ 50 dB(A)",
+      "Maximum water temperature: 60°C",
+      "Outdoor temperature operating limit: -7°C to 43°C",
+      "Degree of protection: IPX4",
+      "Net weight: 64 kg",
+      "Length: 985 mm",
+      "Width: 305 mm",
+      "Height: 520 mm",
+    ],
+  },
+  {
+    id: "builtin-domestic-10",
+    sizeKw: 10,
+    name: "Domestic Heat Pump 10 kW",
+    modelCode: "DOM-10",
+    modelCodeOnSheet: false,
+    category: "Domestic Heat Pump",
+    heatingCapacityKw: 9.5,
+    inputPowerKw: 2.61,
+    cop: 3.6,
+    refrigerant: "R410A",
+    compressor: "Panasonic",
+    heatExchanger: "Shell in Tube",
+    operatingRange: "-7°C to 43°C",
+    specification: [
+      "Heating capacity: 9.5 kW",
+      "Power input: 2.61 kW",
+      "COP: 3.6",
+      "Power supply: 220V/50Hz/1PH",
+      "Compressor type/brand: Panasonic",
+      "Compressor quantity: 1",
+      "Fan type: Axial",
+      "Fan quantity: 1",
+      "Heat exchanger: Shell in Tube",
+      "Refrigerant: R410A",
+      "Refrigerant control: Electronic expansion valve",
+      "Defrosting: Four way valve reverse defrosting",
+      "Nominal water flow: 6.4 m³/h",
+      "Water connection: 20 mm",
+      "Sound level: ≤ 50 dB(A)",
+      "Maximum water temperature: 60°C",
+      "Outdoor temperature operating limit: -7°C to 43°C",
+      "Degree of protection: IPX4",
+      "Net weight: 89 kg",
+      "Length: 960 mm",
+      "Width: 385 mm",
+      "Height: 560 mm",
+    ],
+  },
+];
+
+export const EVI_10_MACHINES: readonly BuiltinMachine[] = [
+  {
+    id: "builtin-evi-10",
+    sizeKw: 10,
+    name: "EVI Heat Pump 10 kW",
+    modelCode: "ARC/PW/EVI/10",
+    modelCodeOnSheet: true,
+    category: "EVI Heat Pump",
+    heatingCapacityKw: 10.3,
+    inputPowerKw: 2.7,
+    cop: 3.81,
+    refrigerant: "R410A",
+    compressor: "SCROLL/GMCC/PANASONIC",
+    heatExchanger: "SHELL AND TUBE",
+    operatingRange: "-25°C to 43°C",
+    specification: [
+      "Heating capacity: 10.3 kW",
+      "Power input: 2.7 kW",
+      "COP: 3.81",
+      "Power supply: 220/1/50",
+      "Compressor type/brand: SCROLL/GMCC/PANASONIC",
+      "Compressor quantity: 1",
+      "Fan type: Axial",
+      "Fan quantity: 1",
+      "Heat exchanger: Shell and tube",
+      "Refrigerant: R410A",
+      "Refrigerant control: Electronic expansion valve",
+      "Defrosting: Four-way valve reverse defrosting",
+      "Nominal water flow: 2.1 m³/h",
+      "Water connection: 20 mm",
+      "Sound level: ≤ 57 dB(A)",
+      "Maximum water temperature: 60°C",
+      "Outdoor temperature operating limit: -25°C to 43°C",
+      "Degree of protection: IPX4",
+      "Gross weight: 105 kg",
+      "Length: 750 mm",
+      "Width: 805 mm",
+      "Height: 1165 mm",
+      "Nominal test condition: Dry bulb temperature 20 °C, Wet bulb temperature 15 °C, Inlet water temperature 15 °C, Outlet water temperature 55 °C",
+    ],
+  },
+];
+
+/** Every built-in machine: the commercial ones, the EVI ones, then the domestic ones and the 10 kW EVI one. */
+export const BUILTIN_MACHINES: readonly BuiltinMachine[] = [...COMMERCIAL_MACHINES, ...EVI_MACHINES, ...DOMESTIC_MACHINES, ...EVI_10_MACHINES];
 
 /** The specification of a built-in machine as it is kept on the product: one row to a line. */
 export const builtinSpecificationText = (machine: Pick<BuiltinMachine, "specification">): string => machine.specification.join("\n");

@@ -309,6 +309,13 @@ model SiteSurvey {
   @@index([surveyedById])
 }
 
+/// The two kinds of quotation the company makes: a hot water system (heat pumps, tanks, pumps) or a space heating system (heat
+/// pumps that heat and cool, fan coil units, ...). It decides which lines the step by step picker offers.
+enum QuotationSystem {
+  WATER_HEATING
+  SPACE_HEATING
+}
+
 model Quotation {
   id           String      @id @default(cuid())
   quoteNumber  String      @unique
@@ -329,6 +336,8 @@ model Quotation {
   validUntil         DateTime?
   /// The title line printed above the items ("Commercial Offer – 47 kW & 37 kW Heat Pump – (Water Heating System)"). Optional.
   title              String?
+  /// Which kind of system the quotation is for. A quotation made before the two kinds existed is a water heating one.
+  systemType         QuotationSystem @default(WATER_HEATING)
   /// Whether the printed quotation shows prices (the unit price and amount of each line and the totals). Off, it lists the
   /// items only, as a scope of supply. The prices stay on the quotation in the CRM either way.
   showPrices         Boolean     @default(true)
