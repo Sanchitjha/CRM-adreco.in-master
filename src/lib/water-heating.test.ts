@@ -7,6 +7,7 @@ import {
   hasInstallationLine,
   heatPumpAccessoriesRow,
   hydroPneumaticRow,
+  insulationText,
   installationRow,
   isSystemType,
   naturalJoin,
@@ -15,8 +16,10 @@ import {
   primaryPumpRow,
   pumpArrangement,
   pumpFlows,
+  pumpHeads,
   pumpModels,
   returnLinePumpRow,
+  startingWaterHeatingRows,
   tankAccessoriesRow,
   waterHeatingRank,
   waterHeatingTankRow,
@@ -61,10 +64,10 @@ describe("the tank line", () => {
     cladding: "0.46 mm Aluminum Cladding",
   };
 
-  it("is the sample quotation's line for an MS tank", () => {
-    expect(waterHeatingTankRow(base)).toEqual({
+  it("is the sample quotation's line for an MS tank (the Excel's: dish 6 mm, shell 5 mm)", () => {
+    expect(waterHeatingTankRow({ ...base, shellThickness: "5" })).toEqual({
       description:
-        "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm and 6 mm, Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 kg/cm2, Capacity: 7000 liters, Onsite Insulation: LRB 50 mm and 0.46 mm Aluminum Cladding.",
+        "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm Dish and 5 mm Shell, Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 Kg/ Cm2, Capacity: 7000 liters, Onsite Insulation: 50 mm Rockwool and 0.46 mm Aluminum cladding.",
       quantity: "1",
       unitPrice: "",
     });
@@ -74,12 +77,13 @@ describe("the tank line", () => {
     const text = waterHeatingTankRow({ ...base, moc: "SS 304", insulation: ["LRB 50 mm", "Nitrile 19 mm"] }).description;
     expect(text.startsWith("SS 304 Pressurized Hot Water Tank, Thickness")).toBe(true);
     expect(text).not.toMatch(/epoxy/i);
-    expect(text).toContain("Onsite Insulation: LRB 50 mm, Nitrile 19 mm and 0.46 mm Aluminum Cladding.");
+    expect(text).toContain("Onsite Insulation: 50 mm Rockwool, 19 mm Nitrile and 0.46 mm Aluminum cladding.");
+    expect(waterHeatingTankRow({ ...base, moc: "SS 316" }).description.startsWith("SS 316 Pressurized Hot Water Tank, Thickness")).toBe(true);
   });
 
   it("has the same manhole and port on every tank, and takes a different thickness for the dish and the shell", () => {
     const text = waterHeatingTankRow({ ...base, dishThickness: "8", shellThickness: "6" }).description;
-    expect(text).toContain("Thickness: 8 mm and 6 mm, Manhole: 450 mm, Port Size: 100 mm");
+    expect(text).toContain("Thickness: 8 mm Dish and 6 mm Shell, Manhole: 450 mm, Port Size: 100 mm");
   });
 
   it("leaves out what was not given, never writing an empty label", () => {
@@ -90,7 +94,7 @@ describe("the tank line", () => {
 
   it("keeps a thickness or capacity typed with its own unit as typed", () => {
     const text = waterHeatingTankRow({ ...base, dishThickness: "6 mm", capacity: "5000 litres" }).description;
-    expect(text).toContain("Thickness: 6 mm and 6 mm");
+    expect(text).toContain("Thickness: 6 mm Dish and 6 mm Shell");
     expect(text).toContain("Capacity: 5000 litres");
   });
 });
@@ -105,8 +109,8 @@ describe("the fixed lines", () => {
     expect(plumbingRow().description).toBe(
       "CPVC Plumbing material for Heat Pump and Tank Interconnection only. Brass fittings, Union, Y strainer, Ball valve, Nitrile insulation Make: Supreme",
     );
-    expect(heatPumpAccessoriesRow().description).toBe("Accessories for Heat Pump & Primary Circulation Pump: MS Stand & Anti-vibration Pad.");
-    expect(installationRow().description).toBe("Charges for installing, testing, commissioning, and supervision of Heat Pump.");
+    expect(heatPumpAccessoriesRow().description).toBe("Accessories for Heat pump & Circulation Pump: MS Stand & Anti-vibration Pad.");
+    expect(installationRow().description).toBe("Charges for installing, testing, commissioning, and supervision of Heat Pump");
   });
 
   it("are one of each, with no price", () => {
@@ -126,7 +130,7 @@ describe("the pumps", () => {
 
   it("make the return line pump line of the sample quotation, with its automation", () => {
     expect(returnLinePumpRow({ make: "Grundfos", flow: "3000 LPH", head: "15" }).description).toBe(
-      "Hot water Return Line Pump with Anti-vibration Mat, MS Stand, Make: Grundfos, Flow: 3000 LPH @ 15 Meter Head, SS 304 Impeller. Automation: PLC based Control Panel with Overload protection, Temperature and Timer controls including RTD sensor probe and PT 100 wire.",
+      "Hot water Return Line Pump with Anti-vibration Mat, MS Stand, Make: Grundfos, Flow: 3000 LPH @ 15-meter Head SS 304 Impeller. Automation: PLC based Control Panel with Overload protection, Temperature and Timer controls including RTD sensor probe and PT 100 wire.",
     );
   });
 
@@ -203,7 +207,7 @@ describe("the pressure pump (hydro pneumatic) line", () => {
     const text = hydroPneumaticRow({ ...sample, make: "CNP", arrangement: "1 Working + 1 Standby", header: "SS 304", controls: ["Pressure Switch"], drive: "Fixed Speed" }).description;
     expect(text.startsWith("CNP Hydro Pneumatic System, Vertical Pumps, 1 Working & 1 standby Contains 2 Units of pump on an Anti-Skid Platform")).toBe(true);
     expect(text).not.toContain("Hydro Multi S2");
-    expect(text).toContain("Header (SS 304) - Ball Valve – NRV - Pressure Switch,");
+    expect(text).toContain("Header Type SS 304 - Ball Valve – NRV - Pressure Switch,");
     expect(text).toContain("Control Panel: PLC based Controls (Fixed Speed), Overload");
   });
 
@@ -221,6 +225,42 @@ describe("the tank accessories line", () => {
     expect(tankAccessoriesRow(5).description).toBe("Compulsory Accessories of Tank: Temperature & Pressure Gauge, ARV, Back Up Heater: 6 kW x 5 Units with Thermostat.");
     expect(tankAccessoriesRow(1).description).toContain("6 kW x 1 Unit with Thermostat.");
     expect(tankAccessoriesRow(6).description).toContain("6 kW x 6 Units");
+  });
+});
+
+describe("the lines a new water heating quotation starts with", () => {
+  it("are the control panel, the plumbing, the accessories and the installation charges, in the order of the sample quotation", () => {
+    const rows = startingWaterHeatingRows();
+    expect(rows.map((r) => waterHeatingRank(r))).toEqual([3, 6, 9, 10]);
+    expect(rows[0].description).toBe(controlPanelRow().description);
+    expect(rows[1].description).toBe(plumbingRow().description);
+    expect(arrangeWaterHeatingRows(rows)).toEqual(rows);
+  });
+
+  it("are new each time, so that changing one never changes the next quotation's", () => {
+    const a = startingWaterHeatingRows();
+    a[0].description = "changed";
+    expect(startingWaterHeatingRows()[0].description).toBe(controlPanelRow().description);
+  });
+});
+
+describe("the heads and flows of the pump models", () => {
+  it("are listed smallest first, each once", () => {
+    const models = pumpModels(WATER_HEATING_DEFAULTS.PUMP_MODEL);
+    expect(pumpHeads(models)).toEqual(["13.5", "13.6", "14.7", "14.8", "16.1", "20.6", "22.7", "27", "29.6", "32.6"]);
+  });
+});
+
+describe("an insulation as the sample quotation says it", () => {
+  it("writes LRB as rockwool, the thickness first, and a cladding with a small c", () => {
+    expect(insulationText("LRB 50 mm")).toBe("50 mm Rockwool");
+    expect(insulationText("LRB 100 mm")).toBe("100 mm Rockwool");
+    expect(insulationText("Puff 50 mm")).toBe("50 mm Puff");
+    expect(insulationText("Nitrile 19 mm")).toBe("19 mm Nitrile");
+    expect(insulationText("Nitrile 25mm")).toBe("25 mm Nitrile");
+    expect(insulationText("0.46 mm Aluminum Cladding")).toBe("0.46 mm Aluminum cladding");
+    expect(insulationText("GI Cladding")).toBe("GI cladding");
+    expect(insulationText("Glass wool, 40 mm thick")).toBe("Glass wool, 40 mm thick");
   });
 });
 

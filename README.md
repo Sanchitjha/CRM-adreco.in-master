@@ -205,9 +205,9 @@ heating quotation gets the four Note points of the sample quotation (no plumbing
 one the five of the standard terms; points the person changed are not replaced when the kind is changed, and a title that ends
 in *(Water Heating System)* or *(Space Heating System)* follows the choice.
 
-A **water heating** quotation offers, besides the heat pump, one line for each of the sample quotation's: *Tank* (MS or SS 304,
-the thickness of the dish and of the shell, test pressure 1 to 10 kg/cm2, capacity in liters, insulation, cladding; the manhole
-450 mm and the port 100 mm are the same on every tank; an MS tank is with 2-Layer Epoxy), *Control panel* (the same words on every
+A **water heating** quotation offers, besides the heat pump, one line for each of the sample quotation's: *Tank* (MS, SS 304 or
+SS 316, the thickness of the dish and of the shell, test pressure 1 to 10 kg/cm2, capacity in liters, insulation, cladding; the manhole
+450 mm and the port 100 mm are the same on every tank; an MS tank is with 2-Layer Epoxy; the line says "6 mm Dish and 5 mm Shell", "4 Kg/ Cm2" and "50 mm Rockwool and 0.46 mm Aluminum cladding" as the sample does, LRB being the rockwool), *Control panel* (the same words on every
 quotation, the parts make starting at L&T), *Circulation pump* (make, then for Grundfos a model, which fills the flow and the head
 in, both still editable), *Return line pump* (make, flow, head; its automation is in the line), *Plumbing* (CPVC between the heat
 pump and the tank only, the make from a list), *Pressure pump* (the hydro pneumatic system: make, how many pumps work and stand by,
@@ -217,11 +217,13 @@ commissioning and supervision). There is no pipe line on a water heating quotati
 quotation's words (`src/lib/water-heating.ts`), which can be changed by hand on the quotation. The lines stand in the order of
 the sample quotation whatever order they were added in (the heat pumps, the tanks, the panel, the pumps, the plumbing, the
 pressure pump, the accessories, the installation charges; a line typed by hand stays with the line before it), and a new water
-heating quotation always has the installation charges line. The lists are saved as Settings pick-lists by the migration
+heating quotation starts with the four lines every one has, in the sample's words: the control panel, the plumbing, the accessories of
+the heat pump and the circulation pump, and the installation charges (each can be changed or taken off like any line). The lists are saved as Settings pick-lists by the migration
 `20261214100300_seed_water_heating_options` (*Water heating tank materials (MOC)*, *Tank test pressures*, *Pump makes*,
 *Circulation pump models (with flow and head)*, written like `CM 10-1: 10000 LPH @ 13.6 meter`, and the pressure pump's choices),
 and the machines of the sheets (domestic 5, 7 and 10 kW, EVI 10 kW) are in the catalog from the migration
-`20261214100000_seed_domestic_and_evi_10_machines`. A **space heating** quotation offers a heat pump, a tank and a pipe, as
+`20261214100000_seed_domestic_and_evi_10_machines`. The heat pump of a quotation brings every row of its sheet under its line, but no warranty row (the warranty is in the terms), and a
+water heating quotation has the client's earthing point (*Earthing for safety of equipment*) after its Note. A **space heating** quotation offers a heat pump, a tank and a pipe, as
 before; its fan coil units, pumps and the rest wait for the company's sheet.
 
 **Adding machines from their specification sheets:** the nine commercial machines and the five EVI machines above need no sheet to be read. For the sheets of other

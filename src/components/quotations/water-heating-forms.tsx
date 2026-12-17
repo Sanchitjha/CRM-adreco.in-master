@@ -13,6 +13,7 @@ import {
   plumbingRow,
   primaryPumpRow,
   pumpFlows,
+  pumpHeads,
   pumpModels,
   returnLinePumpRow,
   tankAccessoriesRow,
@@ -164,6 +165,7 @@ function PumpForm({ lists, onAdd, onNote, which }: Props & { which: "PRIMARY_PUM
   const [head, setHead] = useState("");
   const models = useMemo(() => pumpModels(lists.PUMP_MODEL), [lists.PUMP_MODEL]);
   const flows = useMemo(() => pumpFlows(models), [models]);
+  const heads = useMemo(() => pumpHeads(models), [models]);
   const started = make.trim() !== "";
   // The models of the sheet are Grundfos models: the list is offered for that make only.
   const hasModels = /^grundfos$/i.test(make.trim()) && models.length > 0;
@@ -223,7 +225,12 @@ function PumpForm({ lists, onAdd, onNote, which }: Props & { which: "PRIMARY_PUM
             <option key={f} value={f} />
           ))}
         </datalist>
-        <TypeStep n={hasModels ? 4 : 3} label="Head (meters)" id={`${id}Head`} value={head} onChange={setHead} placeholder="e.g. 10" disabled={!started} inputMode="decimal" />
+        <TypeStep n={hasModels ? 4 : 3} label="Head (meters)" id={`${id}Head`} value={head} onChange={setHead} placeholder="e.g. 10" disabled={!started} list={`${id}HeadList`} inputMode="decimal" />
+        <datalist id={`${id}HeadList`}>
+          {heads.map((h) => (
+            <option key={h} value={h} />
+          ))}
+        </datalist>
       </div>
       <AddButton label={which === "PRIMARY_PUMP" ? "Add circulation pump" : "Add return line pump"} onClick={add} disabled={!started} />
     </div>

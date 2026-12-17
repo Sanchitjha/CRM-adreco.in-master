@@ -89,6 +89,11 @@ export function pumpFlows(models: readonly PumpModel[]): string[] {
   return [...new Set(models.map((m) => Number(m.flow)))].sort((a, b) => a - b).map(String);
 }
 
+/** The heads the models have, smallest first, each once: [13.5, 13.6, 14.7, 14.8 ...]. */
+export function pumpHeads(models: readonly PumpModel[]): string[] {
+  return [...new Set(models.map((m) => Number(m.head)))].sort((a, b) => a - b).map(String);
+}
+
 /* ---------------------------------------------------------------------------------------------------------------
  * The lines
  * ------------------------------------------------------------------------------------------------------------- */
@@ -107,22 +112,44 @@ export type WaterHeatingTank = {
   cladding: string;
 };
 
+/** A test pressure of the pick-list, "4 kg/cm2", as the sample quotation writes it: "4 Kg/ Cm2"; anything else as typed. */
+function pressureText(text: string): string {
+  const t = text.trim();
+  const m = /^(\d+(?:[.,]\d+)?)\s*kg\s*\/\s*cm\s*2?$/i.exec(t);
+  if (m) return `${plainFigure(m[1])} Kg/ Cm2`;
+  return isFigure(t) ? `${plainFigure(t)} Kg/ Cm2` : t;
+}
+
 /**
- * The tank line, in the sample quotation's words: "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm and 6 mm,
- * Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 kg/cm2, Capacity: 7000 liters, Onsite Insulation: LRB 50 mm and 0.46 mm
- * Aluminum Cladding." The manhole and the port are the same on every tank. A stainless tank has no epoxy.
+ * An insulation of the pick-list as the sample quotation says it: "LRB 50 mm" is "50 mm Rockwool" (LRB is the rockwool), "Puff 50 mm"
+ * is "50 mm Puff", "Nitrile 19 mm" is "19 mm Nitrile"; a cladding says "cladding" in small letters ("0.46 mm Aluminum cladding").
+ */
+export function insulationText(text: string): string {
+  const t = text.trim().replace(/\bCladding\b/, "cladding");
+  const m = /^([A-Za-z]+)\s+(\d+(?:[.,]\d+)?)\s*mm$/.exec(t);
+  if (!m) return t;
+  const material = /^lrb$/i.test(m[1]) ? "Rockwool" : m[1];
+  return `${plainFigure(m[2])} mm ${material}`;
+}
+
+/**
+ * The tank line, in the sample quotation's words: "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm Dish and 5 mm
+ * Shell, Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 Kg/ Cm2, Capacity: 7000 liters, Onsite Insulation: 50 mm Rockwool and
+ * 0.46 mm Aluminum cladding." The manhole and the port are the same on every tank. A stainless tank has no epoxy.
  */
 export function waterHeatingTankRow(c: WaterHeatingTank): QuoteRow {
   const moc = c.moc.trim();
   const lead = `${moc ? `${moc} ` : ""}Pressurized Hot Water Tank${/^ms$/i.test(moc) ? " with 2-Layer Epoxy" : ""}`;
-  const thickness = naturalJoin([c.dishThickness, c.shellThickness].filter((t) => t.trim() !== "").map((t) => withUnit(t, "mm")));
-  const insulation = naturalJoin([...c.insulation, c.cladding]);
+  const dish = c.dishThickness.trim() === "" ? "" : `${withUnit(c.dishThickness, "mm")} Dish`;
+  const shell = c.shellThickness.trim() === "" ? "" : `${withUnit(c.shellThickness, "mm")} Shell`;
+  const thickness = naturalJoin([dish, shell]);
+  const insulation = naturalJoin([...c.insulation, c.cladding].map(insulationText));
   const parts = [
     lead,
     thickness && `Thickness: ${thickness}`,
     "Manhole: 450 mm",
     "Port Size: 100 mm",
-    c.testPressure.trim() && `Test Pressure: ${withUnit(c.testPressure, "kg/cm2")}`,
+    c.testPressure.trim() && `Test Pressure: ${pressureText(c.testPressure)}`,
     c.capacity.trim() && `Capacity: ${withUnit(c.capacity, "liters")}`,
     insulation && `Onsite Insulation: ${insulation}`,
   ].filter(Boolean);
@@ -165,13 +192,17 @@ export function primaryPumpRow(c: PumpChoice): QuoteRow {
 
 /**
  * The hot water return line pump, with the automation the sample quotation names: "Hot water Return Line Pump with Anti-vibration
- * Mat, MS Stand, Make: Grundfos, Flow: 3000 LPH @ 15 Meter Head, SS 304 Impeller. Automation: PLC based Control Panel ...".
+ * Mat, MS Stand, Make: Grundfos, Flow: 3000 LPH @ 15-meter Head SS 304 Impeller. Automation: PLC based Control Panel ...". Its head
+ * is written "15-meter Head", as in the sample, and the impeller follows it without a comma.
  */
 export function returnLinePumpRow(c: PumpChoice): QuoteRow {
   const make = c.make.trim();
-  const parts = [...(make ? [`Make: ${make}`] : []), ...flowAndHead(c), "SS 304 Impeller"];
+  const flow = withUnit(c.flow, "LPH");
+  const head = headFigure(c.head);
+  const duty = flow && head ? `Flow: ${flow} @ ${head}-meter Head` : flow ? `Flow: ${flow}` : head ? `Head: ${head}-meter` : "";
+  const parts = [...(make ? [`Make: ${make}`] : []), ...(duty ? [duty] : [])];
   return row(
-    `Hot water Return Line Pump with Anti-vibration Mat, MS Stand, ${parts.join(", ")}. Automation: PLC based Control Panel with Overload protection, Temperature and Timer controls including RTD sensor probe and PT 100 wire.`,
+    `Hot water Return Line Pump with Anti-vibration Mat, MS Stand, ${parts.join(", ")}${parts.length > 0 ? " " : ""}SS 304 Impeller. Automation: PLC based Control Panel with Overload protection, Temperature and Timer controls including RTD sensor probe and PT 100 wire.`,
   );
 }
 
@@ -233,7 +264,7 @@ export function hydroPneumaticRow(c: HydroChoice): QuoteRow {
     grundfos ? "Hydro Multi S2 Vertical Pumps" : "Vertical Pumps",
     `${platform}`,
   ];
-  const headerLine = `Header${header ? ` (${header})` : ""} - Ball Valve – NRV${controls.length > 0 ? ` - ${controls.join(", ")}` : ""}`;
+  const headerLine = `Header${header ? ` Type ${header}` : ""} - Ball Valve – NRV${controls.length > 0 ? ` - ${controls.join(", ")}` : ""}`;
   const panel = `Control Panel: PLC based Controls${/^vfd$/i.test(drive) ? " with VFD" : drive ? ` (${drive})` : ""}, Overload and Dry run protection and along with cascade and bypass option`;
   const duty = flow || head ? `Flow Rate: ${flow}${flow && head ? " @ " : ""}${head ? `${head} Meter Head` : ""} Each Pump` : "";
   const electrical = `3 ph-50Hz${motor ? ` - ${withUnit(motor, "kW")}` : ""}`;
@@ -258,14 +289,14 @@ export function tankAccessoriesRow(heaterUnits: number): QuoteRow {
   );
 }
 
-/** The stand and the pad of the heat pump and of the primary circulation pump. */
+/** The stand and the pad of the heat pump and of the circulation pump. */
 export function heatPumpAccessoriesRow(): QuoteRow {
-  return row("Accessories for Heat Pump & Primary Circulation Pump: MS Stand & Anti-vibration Pad.");
+  return row("Accessories for Heat pump & Circulation Pump: MS Stand & Anti-vibration Pad.");
 }
 
 /** The charges for the work, which every water heating quotation has. */
 export function installationRow(): QuoteRow {
-  return row("Charges for installing, testing, commissioning, and supervision of Heat Pump.");
+  return row("Charges for installing, testing, commissioning, and supervision of Heat Pump");
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -314,6 +345,15 @@ export function arrangeWaterHeatingRows(rows: readonly QuoteRow[], products: rea
     }
   }
   return groups.sort((a, b) => a.rank - b.rank || a.at - b.at).flatMap((g) => g.rows);
+}
+
+/**
+ * The lines a new water heating quotation starts with, because every one has them in the same words: the control panel, the plumbing
+ * between the heat pump and the tank, the accessories of the heat pump and the pump, and the installation charges. Each can be
+ * changed or taken off like any line; the others are added from the picker and put in their places.
+ */
+export function startingWaterHeatingRows(): QuoteRow[] {
+  return [controlPanelRow(), plumbingRow(), heatPumpAccessoriesRow(), installationRow()];
 }
 
 /** Whether the quotation already has the installation charges line. */

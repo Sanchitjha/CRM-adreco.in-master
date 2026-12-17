@@ -28,8 +28,7 @@ import { PointsEditor } from "@/components/quotations/points-editor";
 import {
   SYSTEM_TYPES,
   arrangeWaterHeatingRows,
-  hasInstallationLine,
-  installationRow,
+  startingWaterHeatingRows,
   type SystemType,
 } from "@/lib/water-heating";
 import { replaceNotePoints } from "@/lib/starter-points";
@@ -67,6 +66,14 @@ const catalogLabel = (p: CatalogProduct) => {
 /** The picker's lists when none were given: every step then asks for its value to be typed. */
 const NO_LISTS = emptySelectionLists();
 
+/** The lines a new quotation of this kind of system starts with. */
+function startingRows(type: SystemType): Row[] {
+  return type === "WATER_HEATING" ? startingWaterHeatingRows() : [{ description: "", quantity: "1", unitPrice: "" }];
+}
+
+/** The text of the lines, to tell whether a new quotation's lines were touched. */
+const rowsKey = (rs: readonly Row[]) => JSON.stringify(rs.map((r) => [r.description, r.quantity, r.unitPrice, r.specification ?? "", r.productId ?? ""]));
+
 /** A specification box is as tall as its lines, up to 26: a machine's full sheet (up to 24 rows with its warranty) shows without scrolling. */
 const specRows = (text: string | undefined) => Math.min(26, Math.max(1, (text ?? "").split("\n").length));
 
@@ -100,7 +107,9 @@ export function QuotationForm({
   existing?: ExistingQuotation;
 }) {
   const [state, formAction, pending] = useActionState(existing ? updateQuotation : createQuotation, INITIAL_ACTION_STATE);
-  const [rows, setRows] = useState<Row[]>(existing?.rows.length ? existing.rows : [{ description: "", quantity: "1", unitPrice: "" }]);
+  // A new water heating quotation starts with the lines every one has (the control panel, the plumbing, the accessories and the
+  // installation charges); a space heating one, and any other, with an empty line.
+  const [rows, setRows] = useState<Row[]>(existing?.rows.length ? existing.rows : startingRows("WATER_HEATING"));
   const [discountPct, setDiscountPct] = useState(existing?.discountPct ?? "0");
   const [gstPct, setGstPct] = useState(existing?.gstPct ?? "18");
   const [installation, setInstallation] = useState(existing?.installationCharge ?? "");
@@ -166,23 +175,23 @@ export function QuotationForm({
   }
   /**
    * Water heating: a line added goes where it belongs in the company's sample quotation (the heat pumps, the tank, the panel, the
-   * pumps ... the installation charges), and a new quotation always has the installation charges line. Space heating: as added.
+   * pumps ... the installation charges). Space heating: as added.
    */
   function place(rs: Row[]): Row[] {
-    if (systemType !== "WATER_HEATING") return rs;
-    const withInstallation = !existing && !hasInstallationLine(rs) ? appendLine(rs, installationRow()) : rs;
-    return arrangeWaterHeatingRows(withInstallation, products);
+    return systemType === "WATER_HEATING" ? arrangeWaterHeatingRows(rs, products) : rs;
   }
   /** The points a new quotation of this kind of system starts with: the standard points, with the Note of that kind of system. */
   function startingPoints(type: SystemType): PointRow[] {
     return standardPoints.length > 0 ? replaceNotePoints(standardPoints.map((row) => ({ ...row })), type) : [];
   }
   /**
-   * Changing the kind of system: a new quotation whose points were not touched gets the Note of the other kind, and a title that
-   * ends in the name of the kind of system ("(Water Heating System)") says the other one.
+   * Changing the kind of system: a new quotation whose points were not touched gets the Note of the other kind, one whose lines were
+   * not touched the starting lines of the other kind, and a title that ends in the name of the kind of system ("(Water Heating
+   * System)") says the other one.
    */
   function chooseSystem(next: SystemType) {
     if (next === systemType) return;
+    if (!existing && rowsKey(rows) === rowsKey(startingRows(systemType))) setRows(startingRows(next));
     if (!existing && pointsText(points) === pointsText(startingPoints(systemType))) setPoints(startingPoints(next));
     setTitle((prev) => prev.replace(/\((?:Water Heating System|Space Heating System|Heating and Cooling System)\)/i, `(${next === "WATER_HEATING" ? "Water" : "Space"} Heating System)`));
     setSystemType(next);

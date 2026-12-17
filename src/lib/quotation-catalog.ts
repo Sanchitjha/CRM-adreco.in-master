@@ -62,7 +62,7 @@ export async function loadCatalogProducts(role: Role): Promise<CatalogProduct[]>
       line: machineLineText(p) ?? "",
       hasSheet,
       hasFullSpecification: !p.isSparePart && specificationRows(p.specification).length > 0,
-      specification: p.isSparePart || hasSheet ? "" : buildSpecification(p),
+      specification: p.isSparePart || hasSheet ? "" : buildSpecification(p, { warranty: false }),
       points: pointRows(p.quotationPoints),
     };
   });

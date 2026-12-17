@@ -37,7 +37,7 @@ function catalogProduct(m: BuiltinMachine): CatalogProduct {
     line: machineLineText(source) ?? "",
     hasSheet: false,
     hasFullSpecification: true,
-    specification: buildSpecification(source),
+    specification: buildSpecification(source, { warranty: false }),
   };
 }
 
@@ -154,7 +154,7 @@ describe("a built-in EVI machine on a quotation", () => {
     expect(rows[0].description).toBe(
       "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 53 kW, Input: 12.8 kW, working Temperature -25°C to 43°C",
     );
-    expect(rows[0].specification?.split("\n")).toEqual([...rowsOf(byKw(53)), "Warranty: 24 months"]);
+    expect(rows[0].specification?.split("\n")).toEqual(rowsOf(byKw(53)));
   });
 
   it("is found by its capacity: 36 and 53 give the EVI machine, 37 still gives only the commercial one", () => {

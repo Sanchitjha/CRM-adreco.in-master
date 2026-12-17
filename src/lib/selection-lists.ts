@@ -35,15 +35,15 @@ export const SHEET_DEFAULTS = {
 } as const;
 
 /**
- * What the company's "Water Heating System CRM" sheet adds for a water heating quotation: the tank materials it uses (a
- * stainless 316 or a plastic tank is for a space heating project only), the test pressures, the pump makes and the models of a
+ * What the company's "Water Heating System CRM" sheet adds for a water heating quotation: the tank materials it uses (MS, SS 304 and
+ * SS 316; a plastic tank is for a space heating project only), the test pressures, the pump makes and the models of a
  * circulation pump with the flow and head of each ("CM 10-1: 10000 LPH @ 13.6 meter", which the picker reads to fill the
  * flow and the head in), the choices for the pressure pump (header, pressure switch or transmitter, VFD or fixed speed, how
  * many work and how many stand by) and the makes of the plumbing between the heat pump and the tank. They are saved as
  * Settings pick-lists by the migration 20261214100300_seed_water_heating_options (a test keeps the two equal).
  */
 export const WATER_HEATING_DEFAULTS = {
-  WH_TANK_MOC: ["MS", "SS 304"],
+  WH_TANK_MOC: ["MS", "SS 304", "SS 316"],
   TANK_TEST_PRESSURE: ["1 kg/cm2", "2 kg/cm2", "3 kg/cm2", "4 kg/cm2", "5 kg/cm2", "6 kg/cm2", "7 kg/cm2", "8 kg/cm2", "9 kg/cm2", "10 kg/cm2"],
   PUMP_MAKE: ["Grundfos", "CNP", "Lubi"],
   PUMP_MODEL: [

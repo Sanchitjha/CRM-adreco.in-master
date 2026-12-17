@@ -79,7 +79,7 @@ describe("capacities typed under Settings", () => {
 
 describe("the lists of the company's water heating sheet", () => {
   it("are the tank materials of a water heating system, the test pressures, the pump makes and the choices for the pressure pump", () => {
-    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC).toEqual(["MS", "SS 304"]);
+    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC).toEqual(["MS", "SS 304", "SS 316"]);
     expect(WATER_HEATING_DEFAULTS.TANK_TEST_PRESSURE).toEqual(Array.from({ length: 10 }, (_, i) => `${i + 1} kg/cm2`));
     expect(WATER_HEATING_DEFAULTS.PUMP_MAKE).toEqual(["Grundfos", "CNP", "Lubi"]);
     expect(WATER_HEATING_DEFAULTS.PUMP_MODEL).toHaveLength(10);
@@ -90,10 +90,10 @@ describe("the lists of the company's water heating sheet", () => {
     expect(WATER_HEATING_DEFAULTS.PUMP_CONFIG).toEqual(["1 Working + 1 Standby", "2 Working + 1 Standby"]);
   });
 
-  it("leave out the stainless 316 and the plastic tank, which are for a space heating project only", () => {
-    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC.join(" ")).not.toMatch(/316|poly/i);
-    // The tank list of the sheet still has them, for the space heating tank.
-    expect(SHEET_DEFAULTS.TANK_MOC).toContain("SS 316");
+  it("leave out the plastic tank, which is for a space heating project only", () => {
+    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC.join(" ")).not.toMatch(/poly/i);
+    // The tank list of the sheet still has it, for the space heating tank.
+    expect(SHEET_DEFAULTS.TANK_MOC).toContain("Polyethylene/Polypropylene/Polyvinyl Chloride");
   });
 });
 
@@ -108,7 +108,7 @@ describe(`the migration ${WH_MIGRATION}`, () => {
       WATER_HEATING_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]),
     );
     expect(tuples.map((t) => t.slice(1))).toEqual(expected);
-    expect(tuples).toHaveLength(39);
+    expect(tuples).toHaveLength(40);
   });
 
   it("makes a value once and never replaces or removes one", () => {

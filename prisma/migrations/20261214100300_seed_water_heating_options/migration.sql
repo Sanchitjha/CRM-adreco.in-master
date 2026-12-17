@@ -10,6 +10,7 @@ INSERT INTO "SettingOption" ("id", "group", "value", "sortOrder", "active")
 VALUES
   ('seed-WH_TANK_MOC-1', 'WH_TANK_MOC', 'MS', 1, true),
   ('seed-WH_TANK_MOC-2', 'WH_TANK_MOC', 'SS 304', 2, true),
+  ('seed-WH_TANK_MOC-3', 'WH_TANK_MOC', 'SS 316', 3, true),
   ('seed-TANK_TEST_PRESSURE-1', 'TANK_TEST_PRESSURE', '1 kg/cm2', 1, true),
   ('seed-TANK_TEST_PRESSURE-2', 'TANK_TEST_PRESSURE', '2 kg/cm2', 2, true),
   ('seed-TANK_TEST_PRESSURE-3', 'TANK_TEST_PRESSURE', '3 kg/cm2', 3, true),
