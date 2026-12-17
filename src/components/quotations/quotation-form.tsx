@@ -342,7 +342,7 @@ export function QuotationForm({
         <p className="mt-1 text-xs text-slate-500">
           {systemType === "WATER_HEATING"
             ? "Heat pumps, tank, control panel, pumps and plumbing. The lines are put in the order of the company's water heating quotation."
-            : "Heat pumps that heat and cool, tanks and pipes. The lines for fan coil units and the rest of a space heating system come with the company's sheet."}
+            : "Heat pumps that heat and cool, tanks and pipes. Fan coil units, pumps and the other lines of a space heating system are not in the picker yet: add them as items."}
         </p>
       </div>
 
