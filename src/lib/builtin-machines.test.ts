@@ -41,7 +41,7 @@ function catalogProduct(m: BuiltinMachine): CatalogProduct {
     heatingCapacityKw: m.heatingCapacityKw,
     line: machineLineText(source) ?? "",
     hasSheet: false,
-    specification: buildSpecification(source),
+    specification: buildSpecification(source, { warranty: false }),
   };
 }
 
@@ -192,7 +192,7 @@ describe("a built-in machine on a quotation", () => {
       "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 71 kW, Input: 18 kW, working Temperature -7°C to 43°C",
     );
     expect(rows[0].productId).toBe("builtin-commercial-71");
-    expect(rows[0].specification?.split("\n")).toEqual([...rowsOf(byKw(71)), "Warranty: 24 months"]);
+    expect(rows[0].specification?.split("\n")).toEqual(rowsOf(byKw(71)));
     expect(rows[0].unitPrice).toBe("");
   });
 });

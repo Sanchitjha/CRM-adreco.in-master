@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   HEAT_PUMP_TYPES,
   SELECTION_DEFAULTS,
+  SHEET_DEFAULTS,
+  WATER_HEATING_DEFAULTS,
   SELECTION_GROUP_KEYS,
   SELECTION_GROUP_META,
   emptySelectionLists,
@@ -12,13 +14,7 @@ import {
 } from "@/lib/selection-lists";
 
 const MIGRATION = "20261212100300_seed_selection_options";
-const MIGRATION_WH = "20261214100100_seed_water_heating_selection_options";
 const sql = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", MIGRATION, "migration.sql"), "utf8");
-const sqlWh = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", MIGRATION_WH, "migration.sql"), "utf8");
-const ORIGINAL_GROUPS = SELECTION_GROUP_KEYS.filter(
-  (g) => !["TANK_TEST_PRESSURE", "PUMP_MAKE", "PRESSURE_HEADER_TYPE", "PLUMBING_MOC", "PLUMBING_MAKE"].includes(g),
-);
-const WH_GROUPS = ["TANK_TEST_PRESSURE", "PUMP_MAKE", "PRESSURE_HEADER_TYPE", "PLUMBING_MOC", "PLUMBING_MAKE"] as const;
 
 describe("the lists of the company's 'For CRM' sheet", () => {
   it("are the heat pump types and capacities the sheet gives, in its order", () => {
@@ -45,7 +41,8 @@ describe("the lists of the company's 'For CRM' sheet", () => {
 
   it("have each type's capacity list among the groups, and a name under Settings for every group", () => {
     expect(HEAT_PUMP_TYPES.every((t) => SELECTION_GROUP_KEYS.includes(t.group))).toBe(true);
-    expect(SELECTION_GROUP_KEYS).toHaveLength(17);
+    // The twelve of the "For CRM" sheet and the nine of the water heating sheet.
+    expect(SELECTION_GROUP_KEYS).toHaveLength(21);
     for (const group of SELECTION_GROUP_KEYS) {
       expect(SELECTION_GROUP_META[group].label, group).not.toBe("");
       expect(SELECTION_GROUP_META[group].placeholder, group).not.toBe("");
@@ -80,11 +77,66 @@ describe("capacities typed under Settings", () => {
   });
 });
 
+describe("the lists of the company's water heating sheet", () => {
+  it("are the tank materials of a water heating system, the test pressures, the pump makes and the choices for the pressure pump", () => {
+    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC).toEqual(["MS", "SS 304", "SS 316"]);
+    expect(WATER_HEATING_DEFAULTS.TANK_TEST_PRESSURE).toEqual(Array.from({ length: 10 }, (_, i) => `${i + 1} kg/cm2`));
+    expect(WATER_HEATING_DEFAULTS.PUMP_MAKE).toEqual(["Grundfos", "CNP", "Lubi"]);
+    expect(WATER_HEATING_DEFAULTS.PUMP_MODEL).toHaveLength(10);
+    expect(WATER_HEATING_DEFAULTS.PRESSURE_HEADER_TYPE).toEqual(["MS", "SS 304", "CPVC"]);
+    expect(WATER_HEATING_DEFAULTS.PLUMBING_MAKE).toEqual(["Supreme", "Prince", "Astral", "Jindal", "SAIL"]);
+    expect(WATER_HEATING_DEFAULTS.PRESSURE_CONTROL).toEqual(["Pressure Switch", "Pressure Transmitter"]);
+    expect(WATER_HEATING_DEFAULTS.DRIVE_TYPE).toEqual(["VFD", "Fixed Speed"]);
+    expect(WATER_HEATING_DEFAULTS.PUMP_CONFIG).toEqual(["1 Working + 1 Standby", "2 Working + 1 Standby"]);
+  });
+
+  it("leave out the plastic tank, which is for a space heating project only", () => {
+    expect(WATER_HEATING_DEFAULTS.WH_TANK_MOC.join(" ")).not.toMatch(/poly/i);
+    // The tank list of the sheet still has it, for the space heating tank.
+    expect(SHEET_DEFAULTS.TANK_MOC).toContain("Polyethylene/Polypropylene/Polyvinyl Chloride");
+  });
+});
+
+const WH_MIGRATION = "20261214100300_seed_water_heating_options";
+const whSql = fs.readFileSync(path.join(process.cwd(), "prisma/migrations", WH_MIGRATION, "migration.sql"), "utf8");
+
+describe(`the migration ${WH_MIGRATION}`, () => {
+  const tuples = [...whSql.matchAll(/\('(seed-[^']+)', '([A-Z0-9_]+)', '([^']*)', (\d+), (true|false)\)/g)];
+
+  it("saves every value of the water heating lists, in their order", () => {
+    const expected = (Object.keys(WATER_HEATING_DEFAULTS) as (keyof typeof WATER_HEATING_DEFAULTS)[]).flatMap((group) =>
+      WATER_HEATING_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]),
+    );
+    expect(tuples.map((t) => t.slice(1))).toEqual(expected);
+    expect(tuples).toHaveLength(40);
+  });
+
+  it("makes a value once and never replaces or removes one", () => {
+    expect(whSql).toMatch(/ON CONFLICT DO NOTHING;\s*$/);
+    const code = whSql.replace(/^--.*$/gm, "");
+    expect(code).not.toMatch(/\bUPDATE\b|\bDELETE\b|\bDROP\b|\bALTER\b|\bTRUNCATE\b/i);
+    expect(code.match(/;/g)).toHaveLength(1);
+  });
+
+  it("writes only groups that are Settings pick-lists, and none of the first migration's", () => {
+    const groups = new Set(tuples.map((t) => t[2]));
+    expect(groups).toEqual(new Set(Object.keys(WATER_HEATING_DEFAULTS)));
+    for (const g of groups) expect(SELECTION_GROUP_KEYS).toContain(g);
+    for (const g of Object.keys(SHEET_DEFAULTS)) expect(groups.has(g)).toBe(false);
+  });
+
+  it("comes after the first pick-list migration", () => {
+    const names = fs.readdirSync(path.join(process.cwd(), "prisma/migrations")).filter((n) => /^\d{14}_/.test(n)).sort();
+    expect(names.indexOf(WH_MIGRATION)).toBeGreaterThan(names.indexOf(MIGRATION));
+  });
+});
+
 describe(`the migration ${MIGRATION}`, () => {
   const tuples = [...sql.matchAll(/\('(seed-[^']+)', '([A-Z0-9_]+)', '([^']*)', (\d+), (true|false)\)/g)];
 
   it("saves every value of every list, in the order of the lists", () => {
-    const expected = ORIGINAL_GROUPS.flatMap((group) => SELECTION_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
+    const sheetGroups = Object.keys(SHEET_DEFAULTS) as (keyof typeof SHEET_DEFAULTS)[];
+    const expected = sheetGroups.flatMap((group) => SHEET_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
     expect(tuples.map((t) => t.slice(1))).toEqual(expected);
     expect(tuples).toHaveLength(64);
   });
@@ -99,15 +151,7 @@ describe(`the migration ${MIGRATION}`, () => {
   });
 
   it("writes only groups that are Settings pick-lists", () => {
-    expect(new Set(tuples.map((t) => t[2]))).toEqual(new Set(ORIGINAL_GROUPS));
-  });
-});
-
-describe(`the migration ${MIGRATION_WH}`, () => {
-  const tuples = [...sqlWh.matchAll(/\('(seed-[^']+)', '([A-Z0-9_]+)', '([^']*)', (\d+), (true|false)\)/g)];
-
-  it("saves all Water Heating pick-list values in order", () => {
-    const expected = WH_GROUPS.flatMap((group) => SELECTION_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]));
-    expect(tuples.map((t) => t.slice(1))).toEqual(expected);
+    expect(new Set(tuples.map((t) => t[2]))).toEqual(new Set(Object.keys(SHEET_DEFAULTS)));
+    for (const g of new Set(tuples.map((t) => t[2]))) expect(SELECTION_GROUP_KEYS).toContain(g);
   });
 });

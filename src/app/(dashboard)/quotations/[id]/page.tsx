@@ -18,6 +18,7 @@ import { WhatsAppAction } from "@/components/whatsapp/whatsapp-modal";
 import { ActionButton } from "@/components/action-forms";
 import { convertQuotationToOrder } from "../../sales-orders/actions";
 import { QUOTATION_ITEM_ORDER } from "@/lib/quotation-items";
+import { systemLabel } from "@/lib/water-heating";
 
 function SummaryLine({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -71,7 +72,7 @@ export default async function QuotationDetailPage({ params }: { params: Promise<
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{quote.quoteNumber}</h1>
             <p className="mt-0.5 text-sm text-slate-500">
               {quote.lead.customerName} · Prepared {quote.createdAt.toLocaleDateString("en-IN")} by{" "}
-              {quote.createdBy.name}
+              {quote.createdBy.name} · <span data-testid="quote-system">{systemLabel(quote.systemType)}</span>
             </p>
             {quote.title && (
               <p className="mt-0.5 text-sm font-medium text-slate-700" data-testid="quote-title">

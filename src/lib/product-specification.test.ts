@@ -30,6 +30,17 @@ describe("buildSpecification, with the machine's own full specification", () => 
     ).toBe("Heating capacity: 71 kW\nFan quantity: 2\nNet weight: 590 kg\nWarranty: 24 months");
   });
 
+  it("leaves the warranty row out when asked to: the specification under a heat pump on a quotation has none", () => {
+    expect(buildSpecification({ specification: "Heating capacity: 71 kW\nNet weight: 590 kg", warrantyMonths: 24 }, { warranty: false })).toBe(
+      "Heating capacity: 71 kW\nNet weight: 590 kg",
+    );
+    expect(buildSpecification({ heatingCapacityKw: 12, warrantyMonths: 24 }, { warranty: false })).toBe("Heating capacity: 12 kW");
+    // A warranty row the product itself has is its own and stays.
+    expect(buildSpecification({ specification: "COP: 3.9\nWarranty: 5 years on the compressor", warrantyMonths: 24 }, { warranty: false })).toBe(
+      "COP: 3.9\nWarranty: 5 years on the compressor",
+    );
+  });
+
   it("does not add the warranty a second time when the rows already have it", () => {
     expect(buildSpecification({ specification: "COP: 3.9\nWarranty: 5 years on the compressor", warrantyMonths: 24 })).toBe(
       "COP: 3.9\nWarranty: 5 years on the compressor",

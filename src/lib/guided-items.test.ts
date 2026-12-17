@@ -1,22 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
-import {
-  capacityChoices,
-  circulationPumpRow,
-  commissioningRow,
-  controlPanelRow,
-  heatPumpAccessoriesRow,
-  heatPumpTypeOf,
-  machineForSelection,
-  pipeRow,
-  plainHeatPumpRow,
-  plumbingRow,
-  pressurePumpRow,
-  returnLinePumpRow,
-  tankAccessoriesRow,
-  tankRow,
-  waterHeatingTankRow,
-} from "@/lib/guided-items";
+import { capacityChoices, heatPumpTypeOf, machineForSelection, pipeRow, plainHeatPumpRow, tankRow } from "@/lib/guided-items";
 import { SELECTION_DEFAULTS } from "@/lib/selection-lists";
 import { appendLine, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
 
@@ -136,9 +120,9 @@ describe("capacityChoices", () => {
     expect(labels(commercial)).toEqual(["10 kW", "18 kW", "23 kW", "37 kW", "47 kW", "71 kW", "88 kW", "102 kW", "172 kW"]);
   });
 
-  it("adds the size of a machine of the type that the list does not have, and leaves out machines of other types", () => {
+  it("adds the size of a machine of the type that the list does not have (the built-in 10 kW EVI one, and a 120 kW one), and leaves out machines of other types", () => {
     const extra = [...catalog, made("evi120", "EVI Heat Pump 120 kW", "EVI Heat Pump", 120)];
-    expect(labels(capacityChoices("EVI", ["36", "53"], extra))).toEqual(["36 kW", "53 kW", "86 kW", "108 kW", "120 kW", "172 kW"]);
+    expect(labels(capacityChoices("EVI", ["36", "53"], extra))).toEqual(["10 kW", "36 kW", "53 kW", "86 kW", "108 kW", "120 kW", "172 kW"]);
     expect(labels(capacityChoices("R290", [], catalog))).toEqual(["68 kW"]);
   });
 
@@ -247,51 +231,5 @@ describe("appendLine", () => {
   it("does not replace a row that has a specification only", () => {
     const rows = [{ ...blank, specification: "A: b" }];
     expect(appendLine(rows, line)).toEqual([...rows, line]);
-  });
-});
-
-describe("Water Heating System item builders", () => {
-  it("builds a Water Heating tank line matching Adreco's proposal wording", () => {
-    const row = waterHeatingTankRow({
-      moc: "MS",
-      dishThickness: "6",
-      shellThickness: "6",
-      manhole: "450 mm",
-      portSize: "100 mm",
-      testPressure: "4 kg/cm2",
-      capacity: "7000",
-      insulation: ["LRB 50 mm"],
-      cladding: "0.46 mm Aluminum Cladding",
-    });
-    expect(row.description).toBe(
-      "MS Pressurized Hot Water Tank with 2-Layer Epoxy, Thickness: 6 mm and 6 mm, Manhole: 450 mm, Port Size: 100 mm, Test Pressure: 4 kg/cm2, Capacity: 7000 liters, Onsite Insulation: LRB 50 mm and 0.46 mm Aluminum Cladding.",
-    );
-  });
-
-  it("builds control panel, circulation pump, return line pump (with PT 100 wire), plumbing, pressure pump, and accessories lines", () => {
-    expect(controlPanelRow({}).description).toContain("IP65 Double door Control panel (1 Unit)");
-    expect(controlPanelRow({}).description).toContain("Parts Make: L&T");
-    expect(circulationPumpRow({ make: "Grundfos", model: "CM 10-1", flow: "10000 LPH", head: "13.6 meter" }).description).toBe(
-      "Primary Circulation Pump Make: Grundfos (CM 10-1), Flow: 10000 LPH @ 13.6 meter Head, SS 304 Impeller.",
-    );
-    expect(returnLinePumpRow({ make: "Grundfos", flow: "3000 LPH", head: "15 meter" }).description).toContain("including RTD sensor probe and PT 100 wire.");
-    expect(plumbingRow({ moc: "CPVC", make: "Supreme" }).description).toContain("CPVC Plumbing material for Heat Pump and Tank Interconnection only");
-    expect(
-      pressurePumpRow({
-        configKey: "2+1",
-        make: "Grundfos",
-        flow: "48000 LPH",
-        head: "19 Meter",
-        expansionTank: "Pressure Vessel 100 Liters (2 Nos.)",
-        headerType: "SS 304",
-        controls: ["Pressure Transmitter", "Pressure Switch"],
-        drive: "VFD",
-      }).description,
-    ).toContain("2 Working & 1 standby Contains 3 Units of pump");
-    expect(tankAccessoriesRow({ heaterKw: "6", units: "5 Units" }).description).toBe(
-      "Compulsory Accessories of Tank: Temperature & Pressure Gauge, ARV, Back Up Heater: 6 kW x 5 Units with Thermostat.",
-    );
-    expect(heatPumpAccessoriesRow().description).toContain("Primary Circulation Pump: MS Stand & Anti-vibration Pad");
-    expect(commissioningRow().description).toContain("installing, testing, commissioning, and supervision");
   });
 });

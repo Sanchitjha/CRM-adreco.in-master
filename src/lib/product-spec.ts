@@ -47,11 +47,13 @@ export function specificationRows(text: string | null | undefined): string[] {
     .filter((line) => line !== "");
 }
 
-export function buildSpecification(product: SpecSource): string {
-  // The product's own specification is used as it is, all of it; only the warranty is added (and not twice).
+export function buildSpecification(product: SpecSource, options: { warranty?: boolean } = {}): string {
+  // The product's own specification is used as it is, all of it; only the warranty is added (and not twice), unless it is asked
+  // not to be: the specification under a heat pump on a quotation has no warranty row (the warranty is in the terms).
+  const withWarranty = options.warranty !== false;
   const own = specificationRows(product.specification);
   if (own.length > 0) {
-    if (product.warrantyMonths && product.warrantyMonths > 0 && !own.some((row) => /^warranty\b/i.test(row))) {
+    if (withWarranty && product.warrantyMonths && product.warrantyMonths > 0 && !own.some((row) => /^warranty\b/i.test(row))) {
       own.push(`Warranty: ${product.warrantyMonths} months`);
     }
     return own.join("\n");
@@ -68,7 +70,7 @@ export function buildSpecification(product: SpecSource): string {
   const lines = details.flatMap(([label, value]) => (value === null ? [] : [`${label}: ${value}`]));
   // The warranty period always has a value (it defaults to 24 months), so on its own it says nothing about the machine.
   if (lines.length === 0) return "";
-  if (product.warrantyMonths && product.warrantyMonths > 0) lines.push(`Warranty: ${product.warrantyMonths} months`);
+  if (withWarranty && product.warrantyMonths && product.warrantyMonths > 0) lines.push(`Warranty: ${product.warrantyMonths} months`);
   return lines.join("\n");
 }
 

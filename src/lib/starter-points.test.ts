@@ -236,8 +236,31 @@ describe("replaceNotePoints", () => {
     const wh = replaceNotePoints(standard, "WATER_HEATING");
     expect(wh[0]).toEqual({ heading: true, text: "Note" });
     expect(wh.slice(1, 5).map((r) => r.text)).toEqual([...WATER_HEATING_NOTE_POINTS]);
-    expect(wh[5]).toEqual({ heading: true, text: "Payment Terms" });
+    // The client's earthing point follows the Note, then the terms as they were.
+    expect(wh[5]).toEqual({ heading: true, text: "Earthing for safety of equipment" });
+    expect(wh[6]).toEqual({ heading: false, text: "Proper earth wire should reach up to the Heat Pump's control panel. This will remain in the client's scope, so that the heat pump equipment gets proper earthing. If the equipment gets damaged due to improper earthing, it will not be covered under warranty." });
+    expect(wh[7]).toEqual({ heading: true, text: "Payment Terms" });
     expect(wh.some((r) => /FCU/i.test(r.text))).toBe(false);
+  });
+
+  it("has the earthing point once, even when it is applied again, and a space heating quotation has none", () => {
+    const once = replaceNotePoints(starterStandardPoints(), "WATER_HEATING");
+    expect(replaceNotePoints(once, "WATER_HEATING").filter((r) => r.heading && /earthing/i.test(r.text))).toHaveLength(1);
+    expect(replaceNotePoints(starterStandardPoints(), "SPACE_HEATING").some((r) => /earthing/i.test(r.text))).toBe(false);
+  });
+
+  it("adds no Note to points that have none, and no earthing point either", () => {
+    const none = [{ heading: true, text: "Payment" }, { heading: false, text: "50% advance." }];
+    expect(replaceNotePoints(none, "WATER_HEATING")).toEqual(none);
+    expect(replaceNotePoints(none, "SPACE_HEATING")).toEqual(none);
+    expect(replaceNotePoints([], "WATER_HEATING")).toEqual([]);
+  });
+
+  it("keeps an earthing section the person wrote or changed", () => {
+    const own = [{ heading: true, text: "Note" }, { heading: true, text: "Earthing" }, { heading: false, text: "Our own wording." }];
+    expect(replaceNotePoints(own, "WATER_HEATING").filter((r) => /earthing/i.test(r.text))).toHaveLength(1);
+    const changed = replaceNotePoints([{ heading: true, text: "Note" }, { heading: true, text: "Earthing for safety of equipment" }, { heading: false, text: "Changed." }], "SPACE_HEATING");
+    expect(changed.map((r) => r.text)).toContain("Changed.");
   });
 
   it("restores the 5 Space Heating note points when switching back to Space Heating", () => {

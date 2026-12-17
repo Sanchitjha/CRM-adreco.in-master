@@ -20,6 +20,11 @@ export const WATER_HEATING_NOTE_POINTS: readonly string[] = [
   "Accommodation and Food for installation engineers has to be provided by Client.",
 ];
 
+/** The client's earthing point (her message of 2026-12-17): a heading and one point, which a water heating quotation has after its Note. */
+export const EARTHING_HEADING = "Earthing for safety of equipment";
+export const EARTHING_POINT =
+  "Proper earth wire should reach up to the Heat Pump's control panel. This will remain in the client's scope, so that the heat pump equipment gets proper earthing. If the equipment gets damaged due to improper earthing, it will not be covered under warranty.";
+
 /** The 5 Note points for Space Heating quotations (includes the FCU building plumbing line). */
 export const SPACE_HEATING_NOTE_POINTS: readonly string[] = [
   "Unloading, Shifting and Placement of above system is at client scope and not added in above commercials.",
@@ -30,22 +35,31 @@ export const SPACE_HEATING_NOTE_POINTS: readonly string[] = [
 ];
 
 /**
- * Replaces the `# Note` section (or prepends one when missing) with the Note points for the chosen quotation system,
+ * Replaces the `# Note` section (when there is one: none is added to points that have none) with the Note points for the chosen quotation system,
  * leaving all other sections (Payment Terms, Warranty, Scope of work, machine notes) untouched.
  */
-export function replaceNotePoints(rows: readonly PointRow[], system: QuotationSystemType): PointRow[] {
+/** The points without the earthing section that replaceNotePoints adds (only that exact section: a changed one is the person's own). */
+function withoutEarthing(rows: readonly PointRow[]): readonly PointRow[] {
+  const at = rows.findIndex((r) => r.heading && r.text === EARTHING_HEADING);
+  if (at === -1) return rows;
+  let next = rows.findIndex((r, i) => i > at && r.heading);
+  if (next === -1) next = rows.length;
+  const section = rows.slice(at + 1, next);
+  return section.length === 1 && section[0].text === EARTHING_POINT ? [...rows.slice(0, at), ...rows.slice(next)] : rows;
+}
+
+export function replaceNotePoints(allRows: readonly PointRow[], system: QuotationSystemType): PointRow[] {
+  const rows = system === "WATER_HEATING" ? allRows : withoutEarthing(allRows);
   const targetNotes = (system === "WATER_HEATING" ? WATER_HEATING_NOTE_POINTS : SPACE_HEATING_NOTE_POINTS).map(point);
+  // A water heating quotation also has the client's earthing point, after its Note (unless the points already have one).
+  const earthing =
+    system === "WATER_HEATING" && !rows.some((r) => r.heading && /earthing/i.test(r.text)) ? [heading(EARTHING_HEADING), point(EARTHING_POINT)] : [];
   const noteHeadingIndex = rows.findIndex((r) => r.heading && /^note$/i.test(r.text.trim()));
-  if (noteHeadingIndex === -1) {
-    return [heading("Note"), ...targetNotes, ...rows];
-  }
+  // A company whose standard points have no Note section has chosen that: none is added.
+  if (noteHeadingIndex === -1) return rows.map((r) => ({ ...r }));
   let nextHeading = rows.findIndex((r, idx) => idx > noteHeadingIndex && r.heading);
   if (nextHeading === -1) nextHeading = rows.length;
-  return [
-    ...rows.slice(0, noteHeadingIndex + 1),
-    ...targetNotes,
-    ...rows.slice(nextHeading),
-  ];
+  return [...rows.slice(0, noteHeadingIndex + 1), ...targetNotes, ...earthing, ...rows.slice(nextHeading)];
 }
 
 /**

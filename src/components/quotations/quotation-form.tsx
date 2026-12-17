@@ -20,12 +20,18 @@ import {
   type QuoteRow,
 } from "@/lib/quotation-lines";
 import { addProductPoints, pointRows, pointsText, type PointRow } from "@/lib/quotation-points";
-import { replaceNotePoints } from "@/lib/starter-points";
 import { capacityHint } from "@/lib/product-spec";
 import { formatINR } from "@/lib/utils";
-import { emptySelectionLists, type QuotationSystemType, type SelectionLists } from "@/lib/selection-lists";
+import { emptySelectionLists, type SelectionLists } from "@/lib/selection-lists";
 import { GuidedItemPicker } from "@/components/quotations/guided-item-picker";
 import { PointsEditor } from "@/components/quotations/points-editor";
+import {
+  SYSTEM_TYPES,
+  arrangeWaterHeatingRows,
+  startingWaterHeatingRows,
+  type SystemType,
+} from "@/lib/water-heating";
+import { replaceNotePoints } from "@/lib/starter-points";
 import { SUGGESTED_FOR_QUOTATION } from "@/components/quotations/suggested-points";
 
 type LeadOption = { id: string; customerName: string };
@@ -42,6 +48,8 @@ export type ExistingQuotation = {
   transportCharge: string;
   /** The title line printed above the items, or "". */
   title: string;
+  /** Which kind of system the quotation is for. */
+  systemType: SystemType;
   /** Whether the printed quotation shows prices. */
   showPrices: boolean;
   notes: string;
@@ -57,6 +65,14 @@ const catalogLabel = (p: CatalogProduct) => {
 
 /** The picker's lists when none were given: every step then asks for its value to be typed. */
 const NO_LISTS = emptySelectionLists();
+
+/** The lines a new quotation of this kind of system starts with. */
+function startingRows(type: SystemType): Row[] {
+  return type === "WATER_HEATING" ? startingWaterHeatingRows() : [{ description: "", quantity: "1", unitPrice: "" }];
+}
+
+/** The text of the lines, to tell whether a new quotation's lines were touched. */
+const rowsKey = (rs: readonly Row[]) => JSON.stringify(rs.map((r) => [r.description, r.quantity, r.unitPrice, r.specification ?? "", r.productId ?? ""]));
 
 /** A specification box is as tall as its lines, up to 26: a machine's full sheet (up to 24 rows with its warranty) shows without scrolling. */
 const specRows = (text: string | undefined) => Math.min(26, Math.max(1, (text ?? "").split("\n").length));
@@ -91,7 +107,9 @@ export function QuotationForm({
   existing?: ExistingQuotation;
 }) {
   const [state, formAction, pending] = useActionState(existing ? updateQuotation : createQuotation, INITIAL_ACTION_STATE);
-  const [rows, setRows] = useState<Row[]>(existing?.rows.length ? existing.rows : [{ description: "", quantity: "1", unitPrice: "" }]);
+  // A new water heating quotation starts with the lines every one has (the control panel, the plumbing, the accessories and the
+  // installation charges); a space heating one, and any other, with an empty line.
+  const [rows, setRows] = useState<Row[]>(existing?.rows.length ? existing.rows : startingRows("WATER_HEATING"));
   const [discountPct, setDiscountPct] = useState(existing?.discountPct ?? "0");
   const [gstPct, setGstPct] = useState(existing?.gstPct ?? "18");
   const [installation, setInstallation] = useState(existing?.installationCharge ?? "");
@@ -100,17 +118,11 @@ export function QuotationForm({
   const [title, setTitle] = useState(existing?.title ?? "");
   const [titleNote, setTitleNote] = useState<string | null>(null);
   const [showPrices, setShowPrices] = useState(existing?.showPrices ?? true);
-  const [system, setSystem] = useState<QuotationSystemType>(() =>
-    existing?.title && /\b(?:space\s+heating|heating\s+and\s+cooling)\b/i.test(existing.title) ? "SPACE_HEATING" : "WATER_HEATING",
-  );
-  // A new quotation starts with the company's standard points, using Water Heating Note points (without FCU line) when starting in Water Heating mode.
-  const [points, setPoints] = useState<PointRow[]>(() =>
-    existing
-      ? pointRows(existing.terms)
-      : standardPoints.length > 0
-        ? replaceNotePoints(standardPoints.map((row) => ({ ...row })), "WATER_HEATING")
-        : [],
-  );
+  // Water heating or space heating: the first choice on a quotation. It decides which lines the step by step picker offers and
+  // which of the company's standard notes a new quotation starts with.
+  const [systemType, setSystemType] = useState<SystemType>(existing?.systemType ?? "WATER_HEATING");
+  // A new quotation starts with the company's standard points (for its kind of system); a saved one with its own.
+  const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : startingPoints("WATER_HEATING")));
   // A heat pump added by typing its capacity: what was typed, what came of it, and the machines to choose from when several match.
   const [capacity, setCapacity] = useState("");
   const [capacityNote, setCapacityNote] = useState<string | null>(null);
@@ -161,9 +173,32 @@ export function QuotationForm({
     e.preventDefault();
     setRows((rs) => applyPastedRows(rs, i, pasted));
   }
+  /**
+   * Water heating: a line added goes where it belongs in the company's sample quotation (the heat pumps, the tank, the panel, the
+   * pumps ... the installation charges). Space heating: as added.
+   */
+  function place(rs: Row[]): Row[] {
+    return systemType === "WATER_HEATING" ? arrangeWaterHeatingRows(rs, products) : rs;
+  }
+  /** The points a new quotation of this kind of system starts with: the standard points, with the Note of that kind of system. */
+  function startingPoints(type: SystemType): PointRow[] {
+    return standardPoints.length > 0 ? replaceNotePoints(standardPoints.map((row) => ({ ...row })), type) : [];
+  }
+  /**
+   * Changing the kind of system: a new quotation whose points were not touched gets the Note of the other kind, one whose lines were
+   * not touched the starting lines of the other kind, and a title that ends in the name of the kind of system ("(Water Heating
+   * System)") says the other one.
+   */
+  function chooseSystem(next: SystemType) {
+    if (next === systemType) return;
+    if (!existing && rowsKey(rows) === rowsKey(startingRows(systemType))) setRows(startingRows(next));
+    if (!existing && pointsText(points) === pointsText(startingPoints(systemType))) setPoints(startingPoints(next));
+    setTitle((prev) => prev.replace(/\((?:Water Heating System|Space Heating System|Heating and Cooling System)\)/i, `(${next === "WATER_HEATING" ? "Water" : "Space"} Heating System)`));
+    setSystemType(next);
+  }
   /** A product goes on the quote as a line, and the points kept on it are added to the quotation's points. */
   function pickProduct(product: CatalogProduct) {
-    setRows((rs) => addCatalogLine(rs, product));
+    setRows((rs) => place(addCatalogLine(rs, product)));
     setPoints((ps) => addProductPoints(ps, product));
   }
   /** A note under the capacity box; one that is not about points just added has no pointer to them. */
@@ -241,20 +276,11 @@ export function QuotationForm({
     setCapacity("");
     announceMachine(product);
   }
-  function handleSystemChange(nextSystem: QuotationSystemType) {
-    setSystem(nextSystem);
-    setPoints((ps) => (ps.length > 0 ? replaceNotePoints(ps, nextSystem) : ps));
-    setTitle((prev) => {
-      if (!prev.trim()) return prev;
-      const targetTag = nextSystem === "WATER_HEATING" ? "(Water Heating System)" : "(Space Heating System)";
-      return prev.replace(/\((?:Water Heating System|Space Heating System|Heating and Cooling System)\)/i, targetTag);
-    });
-  }
   /** Fills the title line from the heat pumps on the quotation, in the words of the company's proposals; it stays editable. */
   function suggestTitle() {
-    const suggested = suggestQuotationTitle(rows, products, system);
+    const suggested = suggestQuotationTitle(rows, products, systemType);
     if (suggested === null) {
-      setTitleNote("Add a heat pump first, and the title is made from it. Or type the title yourself.");
+      setTitleNote("Add a heat pump from the catalog first, and the title is made from it. Or type the title yourself.");
       return;
     }
     setTitle(suggested);
@@ -301,6 +327,33 @@ export function QuotationForm({
       <input type="hidden" name="itemsJson" value={itemsJson} />
       {existing && <input type="hidden" name="quoteId" value={existing.id} />}
       {lockedSurveyId && <input type="hidden" name="siteSurveyId" value={lockedSurveyId} />}
+
+      {/* The kind of quotation: the first choice */}
+      <div>
+        <span id="systemTypeLabel" className="label">
+          Quotation type
+        </span>
+        <input type="hidden" name="systemType" value={systemType} />
+        <div role="radiogroup" aria-labelledby="systemTypeLabel" className="flex flex-wrap gap-2" data-testid="system-type">
+          {SYSTEM_TYPES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="radio"
+              aria-checked={systemType === t.key}
+              onClick={() => chooseSystem(t.key)}
+              className={`btn ${systemType === t.key ? "btn-primary" : "btn-secondary"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          {systemType === "WATER_HEATING"
+            ? "Heat pumps, tank, control panel, pumps and plumbing. The lines are put in the order of the company's water heating quotation."
+            : "Heat pumps that heat and cool, tanks and pipes. Fan coil units, pumps and the other lines of a space heating system are not in the picker yet: add them as items."}
+        </p>
+      </div>
 
       {/* Lead */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -426,26 +479,16 @@ export function QuotationForm({
           </div>
         </div>
 
-        {/* Step by step, in the order of the company's sheet: heat pump, tank, pumps, control panel, plumbing, accessories. */}
+        {/* Step by step, in the order of the company's sheet: a heat pump (type, then capacity), a tank or a pipe. */}
         <GuidedItemPicker
           products={products}
           lists={selectionLists ?? NO_LISTS}
-          system={system}
-          onSystemChange={handleSystemChange}
+          systemType={systemType}
           onPickMachine={(product) => {
             pickProduct(product);
             if (!product.isSparePart) announceMachine(product);
           }}
-          onAddRow={(row) => setRows((rs) => appendLine(rs, row))}
-          onAddRows={(newRows) =>
-            setRows((rs) =>
-              newRows.reduce((acc, row) => {
-                const text = row.description.trim();
-                if (acc.some((r) => r.description.trim() === text)) return acc;
-                return appendLine(acc, row);
-              }, rs),
-            )
-          }
+          onAddRow={(row) => setRows((rs) => place(appendLine(rs, row)))}
           onNote={showNote}
         />
 
@@ -678,7 +721,7 @@ export function QuotationForm({
       <PointsEditor
         rows={points}
         onChange={setPoints}
-        standard={standardPoints}
+        standard={startingPoints(systemType)}
         isNew={!existing}
         onSaveStandard={canSaveStandardPoints ? saveStandardPoints : undefined}
         // Until the company has standard points, an administrator can start from Adreco's standard terms and save them from here.
