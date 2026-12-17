@@ -721,7 +721,7 @@ export function QuotationForm({
       <PointsEditor
         rows={points}
         onChange={setPoints}
-        standard={standardPoints}
+        standard={startingPoints(systemType)}
         isNew={!existing}
         onSaveStandard={canSaveStandardPoints ? saveStandardPoints : undefined}
         // Until the company has standard points, an administrator can start from Adreco's standard terms and save them from here.

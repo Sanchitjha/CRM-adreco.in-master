@@ -35,7 +35,7 @@ export const SPACE_HEATING_NOTE_POINTS: readonly string[] = [
 ];
 
 /**
- * Replaces the `# Note` section (or prepends one when missing) with the Note points for the chosen quotation system,
+ * Replaces the `# Note` section (when there is one: none is added to points that have none) with the Note points for the chosen quotation system,
  * leaving all other sections (Payment Terms, Warranty, Scope of work, machine notes) untouched.
  */
 /** The points without the earthing section that replaceNotePoints adds (only that exact section: a changed one is the person's own). */
@@ -55,9 +55,8 @@ export function replaceNotePoints(allRows: readonly PointRow[], system: Quotatio
   const earthing =
     system === "WATER_HEATING" && !rows.some((r) => r.heading && /earthing/i.test(r.text)) ? [heading(EARTHING_HEADING), point(EARTHING_POINT)] : [];
   const noteHeadingIndex = rows.findIndex((r) => r.heading && /^note$/i.test(r.text.trim()));
-  if (noteHeadingIndex === -1) {
-    return [heading("Note"), ...targetNotes, ...earthing, ...rows];
-  }
+  // A company whose standard points have no Note section has chosen that: none is added.
+  if (noteHeadingIndex === -1) return rows.map((r) => ({ ...r }));
   let nextHeading = rows.findIndex((r, idx) => idx > noteHeadingIndex && r.heading);
   if (nextHeading === -1) nextHeading = rows.length;
   return [...rows.slice(0, noteHeadingIndex + 1), ...targetNotes, ...earthing, ...rows.slice(nextHeading)];

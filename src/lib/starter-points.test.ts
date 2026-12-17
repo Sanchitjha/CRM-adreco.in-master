@@ -249,6 +249,13 @@ describe("replaceNotePoints", () => {
     expect(replaceNotePoints(starterStandardPoints(), "SPACE_HEATING").some((r) => /earthing/i.test(r.text))).toBe(false);
   });
 
+  it("adds no Note to points that have none, and no earthing point either", () => {
+    const none = [{ heading: true, text: "Payment" }, { heading: false, text: "50% advance." }];
+    expect(replaceNotePoints(none, "WATER_HEATING")).toEqual(none);
+    expect(replaceNotePoints(none, "SPACE_HEATING")).toEqual(none);
+    expect(replaceNotePoints([], "WATER_HEATING")).toEqual([]);
+  });
+
   it("keeps an earthing section the person wrote or changed", () => {
     const own = [{ heading: true, text: "Note" }, { heading: true, text: "Earthing" }, { heading: false, text: "Our own wording." }];
     expect(replaceNotePoints(own, "WATER_HEATING").filter((r) => /earthing/i.test(r.text))).toHaveLength(1);
