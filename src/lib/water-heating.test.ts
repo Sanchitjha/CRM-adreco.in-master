@@ -12,7 +12,6 @@ import {
   naturalJoin,
   parsePumpModel,
   plumbingRow,
-  pointsForSystem,
   primaryPumpRow,
   pumpArrangement,
   pumpFlows,
@@ -278,32 +277,5 @@ describe("the order of the lines", () => {
   it("finds out whether the installation charges are already on the quotation", () => {
     expect(hasInstallationLine([plumbingRow()])).toBe(false);
     expect(hasInstallationLine([plumbingRow(), installationRow()])).toBe(true);
-  });
-});
-
-describe("the notes of the two kinds of quotation", () => {
-  const points = [
-    { heading: true, text: "Note" },
-    { heading: false, text: "Unloading, Shifting and Placement of above system is at client scope and not added in above commercials." },
-    { heading: false, text: "Building Plumbing Line for FCU's is under client scope." },
-    { heading: false, text: "Accommodation and Food for installation engineers has to be provided by Client." },
-    { heading: true, text: "Payment Terms" },
-  ];
-
-  it("leave the fan coil units' plumbing note out of a water heating quotation and keep every other point", () => {
-    const water = pointsForSystem(points, "WATER_HEATING");
-    expect(water.map((p) => p.text)).toEqual([
-      "Note",
-      "Unloading, Shifting and Placement of above system is at client scope and not added in above commercials.",
-      "Accommodation and Food for installation engineers has to be provided by Client.",
-      "Payment Terms",
-    ]);
-    expect(water.map((p) => p.heading)).toEqual([true, false, false, true]);
-  });
-
-  it("keep all of them for a space heating quotation, as copies", () => {
-    const space = pointsForSystem(points, "SPACE_HEATING");
-    expect(space).toEqual(points);
-    expect(space[0]).not.toBe(points[0]);
   });
 });

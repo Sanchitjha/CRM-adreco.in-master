@@ -41,8 +41,8 @@ describe("the lists of the company's 'For CRM' sheet", () => {
 
   it("have each type's capacity list among the groups, and a name under Settings for every group", () => {
     expect(HEAT_PUMP_TYPES.every((t) => SELECTION_GROUP_KEYS.includes(t.group))).toBe(true);
-    // The twelve of the "For CRM" sheet and the eight of the water heating sheet.
-    expect(SELECTION_GROUP_KEYS).toHaveLength(20);
+    // The twelve of the "For CRM" sheet and the nine of the water heating sheet.
+    expect(SELECTION_GROUP_KEYS).toHaveLength(21);
     for (const group of SELECTION_GROUP_KEYS) {
       expect(SELECTION_GROUP_META[group].label, group).not.toBe("");
       expect(SELECTION_GROUP_META[group].placeholder, group).not.toBe("");
@@ -83,7 +83,8 @@ describe("the lists of the company's water heating sheet", () => {
     expect(WATER_HEATING_DEFAULTS.TANK_TEST_PRESSURE).toEqual(Array.from({ length: 10 }, (_, i) => `${i + 1} kg/cm2`));
     expect(WATER_HEATING_DEFAULTS.PUMP_MAKE).toEqual(["Grundfos", "CNP", "Lubi"]);
     expect(WATER_HEATING_DEFAULTS.PUMP_MODEL).toHaveLength(10);
-    expect(WATER_HEATING_DEFAULTS.HEADER_TYPE).toEqual(["MS", "SS 304", "CPVC"]);
+    expect(WATER_HEATING_DEFAULTS.PRESSURE_HEADER_TYPE).toEqual(["MS", "SS 304", "CPVC"]);
+    expect(WATER_HEATING_DEFAULTS.PLUMBING_MAKE).toEqual(["Supreme", "Prince", "Astral", "Jindal", "SAIL"]);
     expect(WATER_HEATING_DEFAULTS.PRESSURE_CONTROL).toEqual(["Pressure Switch", "Pressure Transmitter"]);
     expect(WATER_HEATING_DEFAULTS.DRIVE_TYPE).toEqual(["VFD", "Fixed Speed"]);
     expect(WATER_HEATING_DEFAULTS.PUMP_CONFIG).toEqual(["1 Working + 1 Standby", "2 Working + 1 Standby"]);
@@ -107,7 +108,7 @@ describe(`the migration ${WH_MIGRATION}`, () => {
       WATER_HEATING_DEFAULTS[group].map((value, i) => [`seed-${group}-${i + 1}`, group, value, String(i + 1), "true"]),
     );
     expect(tuples.map((t) => t.slice(1))).toEqual(expected);
-    expect(tuples).toHaveLength(34);
+    expect(tuples).toHaveLength(39);
   });
 
   it("makes a value once and never replaces or removes one", () => {

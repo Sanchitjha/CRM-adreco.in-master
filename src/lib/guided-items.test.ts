@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { COMMERCIAL_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
-import {
-  capacityChoices,
-  heatPumpTypeOf,
-  machineForSelection,
-  pipeRow,
-  plainHeatPumpRow,
-  tankRow,
-} from "@/lib/guided-items";
+import { COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
+import { capacityChoices, heatPumpTypeOf, machineForSelection, pipeRow, plainHeatPumpRow, tankRow } from "@/lib/guided-items";
 import { SELECTION_DEFAULTS } from "@/lib/selection-lists";
 import { appendLine, type CatalogProduct, type QuoteRow } from "@/lib/quotation-lines";
 
@@ -37,9 +30,8 @@ const made = (id: string, name: string, category: string | null, kw: number | nu
 });
 
 const catalog: CatalogProduct[] = [
-  ...[...COMMERCIAL_MACHINES, ...EVI_MACHINES].map(product),
+  ...[...DOMESTIC_MACHINES, ...COMMERCIAL_MACHINES, ...EVI_MACHINES].map(product),
   made("pool22", "Pool Heat Pump 22 kW", "Swimming Pool Heat Pump", 22),
-  made("dom5", "Domestic Heat Pump 5 kW", "Domestic Heat Pump", 5),
   made("r68", "R290 Heat Pump 68 kW", "R 290 Heat Pump", 68),
   made("spare-evi", "EVI compressor 36 kW class", "EVI Heat Pump", 36, true),
   made("central", "Central heating system 52 kW", "Heat Pump Central Heating System", 52),
@@ -74,9 +66,12 @@ describe("machineForSelection", () => {
 
   it("finds the machine of the type and size", () => {
     expect(pick("COMMERCIAL", 37)).toBe("builtin-commercial-37");
+    expect(pick("EVI", 10)).toBe("builtin-evi-10");
     expect(pick("EVI", 53)).toBe("builtin-evi-53");
     expect(pick("EVI", 108)).toBe("builtin-evi-108");
-    expect(pick("DOMESTIC", 5)).toBe("dom5");
+    expect(pick("DOMESTIC", 5)).toBe("builtin-domestic-5");
+    expect(pick("DOMESTIC", 7)).toBe("builtin-domestic-7");
+    expect(pick("DOMESTIC", 10)).toBe("builtin-domestic-10");
     expect(pick("POOL", 22)).toBe("pool22");
     expect(pick("R290", 68)).toBe("r68");
   });
@@ -92,7 +87,6 @@ describe("machineForSelection", () => {
   });
 
   it("finds nothing when the catalog has no machine of that type and size", () => {
-    expect(pick("EVI", 10)).toBeNull();
     expect(pick("EVI", 18)).toBeNull();
     expect(pick("COMMERCIAL", 36)).toBeNull(); // 37 is a kW away
     expect(pick("DOMESTIC", 3.5)).toBeNull();
@@ -126,9 +120,9 @@ describe("capacityChoices", () => {
     expect(labels(commercial)).toEqual(["10 kW", "18 kW", "23 kW", "37 kW", "47 kW", "71 kW", "88 kW", "102 kW", "172 kW"]);
   });
 
-  it("adds the size of a machine of the type that the list does not have, and leaves out machines of other types", () => {
+  it("adds the size of a machine of the type that the list does not have (the built-in 10 kW EVI one, and a 120 kW one), and leaves out machines of other types", () => {
     const extra = [...catalog, made("evi120", "EVI Heat Pump 120 kW", "EVI Heat Pump", 120)];
-    expect(labels(capacityChoices("EVI", ["36", "53"], extra))).toEqual(["36 kW", "53 kW", "86 kW", "108 kW", "120 kW", "172 kW"]);
+    expect(labels(capacityChoices("EVI", ["36", "53"], extra))).toEqual(["10 kW", "36 kW", "53 kW", "86 kW", "108 kW", "120 kW", "172 kW"]);
     expect(labels(capacityChoices("R290", [], catalog))).toEqual(["68 kW"]);
   });
 
@@ -142,14 +136,14 @@ describe("capacityChoices", () => {
 });
 
 describe("plainHeatPumpRow, a size the catalog has no machine for yet", () => {
-  it("uses the standard wording with the size, as any machine does, and starts without a price", () => {
-    expect(plainHeatPumpRow("EVI", 10)).toEqual({
+  it("uses the standard wording with the size and working temperature range, and starts without a price", () => {
+    expect(plainHeatPumpRow("EVI", 18)).toEqual({
       description:
-        "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 10 kW",
+        "Supply of Hot Water Air source heat pump, Hot water system with microprocessor controller along with necessary accessories – Output: 18 kW, working Temperature -25°C to 43°C",
       quantity: "1",
       unitPrice: "",
     });
-    expect(plainHeatPumpRow("DOMESTIC", 3.5).description).toContain("Output: 3.5 kW");
+    expect(plainHeatPumpRow("DOMESTIC", 3.5).description).toContain("Output: 3.5 kW, working Temperature -7°C to 43°C");
   });
 
   it("is only the name for a swimming pool heat pump, which has no standard wording", () => {

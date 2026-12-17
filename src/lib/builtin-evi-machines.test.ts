@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_MACHINES, COMMERCIAL_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
+import { BUILTIN_MACHINES, COMMERCIAL_MACHINES, DOMESTIC_MACHINES, EVI_MACHINES, builtinSpecificationText, type BuiltinMachine } from "@/lib/builtin-machines";
 import { buildSpecification, machineLineText } from "@/lib/product-spec";
 import { addCatalogLine, machinesByCapacity, parseMachineQuery, type CatalogProduct } from "@/lib/quotation-lines";
 
-const SIZES = [36, 53, 86, 108, 172];
+const SIZES = [10, 36, 53, 86, 108, 172];
 const byKw = (kw: number): BuiltinMachine => {
   const machine = EVI_MACHINES.find((m) => m.sizeKw === kw);
   if (!machine) throw new Error(`no ${kw} kW EVI machine`);
@@ -42,29 +42,30 @@ function catalogProduct(m: BuiltinMachine): CatalogProduct {
 }
 
 describe("the company's built-in EVI heat pumps", () => {
-  it("are the five of the sheets: 36, 53, 86, 108 and 172 kW", () => {
+  it("are the six of the sheets: 10, 36, 53, 86, 108 and 172 kW", () => {
     expect(EVI_MACHINES.map((m) => m.sizeKw)).toEqual(SIZES);
     expect(EVI_MACHINES.map((m) => m.name)).toEqual(SIZES.map((kw) => `EVI Heat Pump ${kw} kW`));
     expect(EVI_MACHINES.every((m) => m.category === "EVI Heat Pump")).toBe(true);
   });
 
-  it("are called EVI-<kW>, because their sheets print no model code and a code is required and unique", () => {
-    expect(EVI_MACHINES.map((m) => m.modelCode)).toEqual(SIZES.map((kw) => `EVI-${kw}`));
-    expect(EVI_MACHINES.some((m) => m.modelCodeOnSheet)).toBe(false);
+  it("use ARC/PW/EVI/10 where printed on the sheet, and EVI-<kW> where the sheet prints none", () => {
+    expect(EVI_MACHINES.map((m) => m.modelCode)).toEqual(["ARC/PW/EVI/10", "EVI-36", "EVI-53", "EVI-86", "EVI-108", "EVI-172"]);
+    expect(EVI_MACHINES.filter((m) => m.modelCodeOnSheet).map((m) => m.sizeKw)).toEqual([10]);
   });
 
-  it("do not clash with the other built-in machines (ids, codes, names), although 172 kW is both commercial and EVI", () => {
-    // Nine commercial, five EVI, three domestic and the 10 kW EVI one.
+  it("do not clash with the commercial or domestic machines (ids, codes, names), although 10 and 172 kW appear across types", () => {
     expect(BUILTIN_MACHINES).toHaveLength(18);
     expect(new Set(BUILTIN_MACHINES.map((m) => m.id)).size).toBe(18);
     expect(new Set(BUILTIN_MACHINES.map((m) => m.modelCode.toLowerCase())).size).toBe(18);
     expect(new Set(BUILTIN_MACHINES.map((m) => m.name.toLowerCase())).size).toBe(18);
+    expect(DOMESTIC_MACHINES.map((m) => m.sizeKw)).toEqual([5, 7, 10]);
     expect(COMMERCIAL_MACHINES.some((m) => m.sizeKw === 172)).toBe(true);
     expect(EVI_MACHINES.some((m) => m.sizeKw === 172)).toBe(true);
   });
 
   it("keep the figures of the sheets", () => {
     expect(EVI_MACHINES.map((m) => [m.heatingCapacityKw, m.inputPowerKw, m.cop])).toEqual([
+      [10.3, 2.7, 3.81],
       [36, 9.1, 3.9],
       [53, 12.8, 4.1],
       [86, 20.98, 4.1],
@@ -78,20 +79,23 @@ describe("the company's built-in EVI heat pumps", () => {
     for (const m of EVI_MACHINES) expect(rowsOf(m)).toContain("Outdoor temperature operating limit: -25°C to 43°C");
   });
 
-  it("carry every row of their sheet: 22 rows each", () => {
+  it("carry every row of their sheet", () => {
     const labels = [
       "Heating capacity", "Power input", "COP", "Power supply", "Compressor type/brand", "Compressor quantity", "Fan type",
       "Fan quantity", "Heat exchanger", "Refrigerant", "Refrigerant control", "Defrosting", "Nominal water flow", "Water connection",
-      "Sound level", "Maximum water temperature", "Outdoor temperature operating limit", "Degree of protection", "Net weight",
+      "Sound level", "Maximum water temperature", "Outdoor temperature operating limit", "Degree of protection",
       "Length", "Width", "Height",
     ];
     for (const m of EVI_MACHINES) {
-      expect(rowsOf(m).map((r) => r.slice(0, r.indexOf(":"))), m.name).toEqual(labels);
+      const keys = rowsOf(m).map((r) => r.slice(0, r.indexOf(":")));
+      for (const l of labels) expect(keys, m.name).toContain(l);
+      expect(keys.some((k) => k === "Net weight" || k === "Gross weight"), m.name).toBe(true);
     }
   });
 
   it("have the refrigerant with its charge, as the sheet writes it", () => {
     expect(EVI_MACHINES.map((m) => rowsOf(m).find((r) => r.startsWith("Refrigerant:")))).toEqual([
+      "Refrigerant: R410A",
       "Refrigerant: R410A/2500g*2",
       "Refrigerant: R410A/7000g",
       "Refrigerant: R410A/6500g*2",

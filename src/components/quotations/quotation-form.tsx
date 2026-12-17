@@ -30,9 +30,9 @@ import {
   arrangeWaterHeatingRows,
   hasInstallationLine,
   installationRow,
-  pointsForSystem,
   type SystemType,
 } from "@/lib/water-heating";
+import { replaceNotePoints } from "@/lib/starter-points";
 import { SUGGESTED_FOR_QUOTATION } from "@/components/quotations/suggested-points";
 
 type LeadOption = { id: string; customerName: string };
@@ -113,7 +113,7 @@ export function QuotationForm({
   // which of the company's standard notes a new quotation starts with.
   const [systemType, setSystemType] = useState<SystemType>(existing?.systemType ?? "WATER_HEATING");
   // A new quotation starts with the company's standard points (for its kind of system); a saved one with its own.
-  const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : pointsForSystem(standardPoints, "WATER_HEATING")));
+  const [points, setPoints] = useState<PointRow[]>(() => (existing ? pointRows(existing.terms) : startingPoints("WATER_HEATING")));
   // A heat pump added by typing its capacity: what was typed, what came of it, and the machines to choose from when several match.
   const [capacity, setCapacity] = useState("");
   const [capacityNote, setCapacityNote] = useState<string | null>(null);
@@ -173,12 +173,18 @@ export function QuotationForm({
     const withInstallation = !existing && !hasInstallationLine(rs) ? appendLine(rs, installationRow()) : rs;
     return arrangeWaterHeatingRows(withInstallation, products);
   }
-  /** Changing the kind of system: a new quotation whose points were not touched gets the standard points of the other kind. */
+  /** The points a new quotation of this kind of system starts with: the standard points, with the Note of that kind of system. */
+  function startingPoints(type: SystemType): PointRow[] {
+    return standardPoints.length > 0 ? replaceNotePoints(standardPoints.map((row) => ({ ...row })), type) : [];
+  }
+  /**
+   * Changing the kind of system: a new quotation whose points were not touched gets the Note of the other kind, and a title that
+   * ends in the name of the kind of system ("(Water Heating System)") says the other one.
+   */
   function chooseSystem(next: SystemType) {
     if (next === systemType) return;
-    if (!existing && pointsText(points) === pointsText(pointsForSystem(standardPoints, systemType))) {
-      setPoints(pointsForSystem(standardPoints, next));
-    }
+    if (!existing && pointsText(points) === pointsText(startingPoints(systemType))) setPoints(startingPoints(next));
+    setTitle((prev) => prev.replace(/\((?:Water Heating System|Space Heating System|Heating and Cooling System)\)/i, `(${next === "WATER_HEATING" ? "Water" : "Space"} Heating System)`));
     setSystemType(next);
   }
   /** A product goes on the quote as a line, and the points kept on it are added to the quotation's points. */
@@ -263,7 +269,7 @@ export function QuotationForm({
   }
   /** Fills the title line from the heat pumps on the quotation, in the words of the company's proposals; it stays editable. */
   function suggestTitle() {
-    const suggested = suggestQuotationTitle(rows, products);
+    const suggested = suggestQuotationTitle(rows, products, systemType);
     if (suggested === null) {
       setTitleNote("Add a heat pump from the catalog first, and the title is made from it. Or type the title yourself.");
       return;

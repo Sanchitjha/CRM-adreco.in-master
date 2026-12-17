@@ -274,7 +274,7 @@ function PressurePumpForm({ lists, onAdd, onNote }: Props) {
       </div>
       <div className="max-w-xs">
         <Step n={7} label="Header type" htmlFor="whPressureHeader">
-          <PickOrType id="whPressureHeader" label="Header type" options={lists.HEADER_TYPE} value={header} onChange={setHeader} disabled={!started} typePlaceholder="e.g. SS 304" />
+          <PickOrType id="whPressureHeader" label="Header type" options={lists.PRESSURE_HEADER_TYPE} value={header} onChange={setHeader} disabled={!started} typePlaceholder="e.g. SS 304" />
         </Step>
       </div>
       <Step n={8} label="Pressure switch or pressure transmitter (both can be chosen)">
@@ -363,7 +363,9 @@ export function WaterHeatingLineForm({ kind, lists, onAdd, onNote }: Props & { k
       return (
         <FixedLine kind={kind}>
           <div className="w-56">
-            <TypeStep n={1} label="Make" id="whPlumbingMake" value={plumbingMake} onChange={setPlumbingMake} placeholder="e.g. Supreme" />
+            <Step n={1} label="Make" htmlFor="whPlumbingMake">
+              <PickOrType id="whPlumbingMake" label="Plumbing make" options={lists.PLUMBING_MAKE} value={plumbingMake} onChange={setPlumbingMake} typePlaceholder="e.g. Supreme" />
+            </Step>
           </div>
           <AddButton
             label="Add plumbing"

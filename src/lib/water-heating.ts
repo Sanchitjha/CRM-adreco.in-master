@@ -1,11 +1,12 @@
 import type { CatalogProduct, QuoteRow } from "@/lib/quotation-lines";
-import type { PointRow } from "@/lib/quotation-points";
+import type { QuotationSystemType } from "@/lib/selection-lists";
 
 /**
  * The water heating quotation: the company's "Water Heating System CRM" sheet and its sample quotation say which lines such a
  * quotation has, in which order, and in whose words. This file holds those rules, free of React and the database: the kind of
  * system a quotation is for, the line each choice makes (a tank, a control panel, a circulation pump, a return line pump, the
- * plumbing, the pressure pump, the accessories, the installation charges), the order the lines stand in, and the notes.
+ * plumbing, the pressure pump, the accessories, the installation charges) and the order the lines stand in. The notes of each
+ * kind of quotation are in starter-points.ts.
  *
  * The wording is the sample quotation's. Every line can still be changed by hand on the quotation.
  */
@@ -20,7 +21,7 @@ export const SYSTEM_TYPES = [
   { key: "SPACE_HEATING", label: "Space Heating System", short: "Space heating" },
 ] as const;
 
-export type SystemType = (typeof SYSTEM_TYPES)[number]["key"];
+export type SystemType = QuotationSystemType;
 
 /** A quotation made before the two kinds existed was a water heating one. */
 export const DEFAULT_SYSTEM_TYPE: SystemType = "WATER_HEATING";
@@ -317,15 +318,3 @@ export function arrangeWaterHeatingRows(rows: readonly QuoteRow[], products: rea
 
 /** Whether the quotation already has the installation charges line. */
 export const hasInstallationLine = (rows: readonly QuoteRow[]): boolean => rows.some((r) => waterHeatingRank(r) === 10);
-
-/* ---------------------------------------------------------------------------------------------------------------
- * The notes
- * ------------------------------------------------------------------------------------------------------------- */
-
-/** The note about the plumbing line for the fan coil units: a space heating note, which a water heating quotation does not have. */
-const FAN_COIL_NOTE = /plumbing line for fcu/i;
-
-/** The company's standard points for a kind of system: a water heating quotation leaves out the fan coil units' plumbing note. */
-export function pointsForSystem(points: readonly PointRow[], type: SystemType): PointRow[] {
-  return points.filter((p) => type === "SPACE_HEATING" || p.heading || !FAN_COIL_NOTE.test(p.text)).map((p) => ({ ...p }));
-}

@@ -33,13 +33,18 @@ VALUES
   ('seed-PUMP_MODEL-8', 'PUMP_MODEL', 'CM 15-2: 17000 LPH @ 29.6 meter', 8, true),
   ('seed-PUMP_MODEL-9', 'PUMP_MODEL', 'CM 25-1: 22000 LPH @ 16.1 meter', 9, true),
   ('seed-PUMP_MODEL-10', 'PUMP_MODEL', 'CM 25-2: 22000 LPH @ 32.6 meter', 10, true),
-  ('seed-HEADER_TYPE-1', 'HEADER_TYPE', 'MS', 1, true),
-  ('seed-HEADER_TYPE-2', 'HEADER_TYPE', 'SS 304', 2, true),
-  ('seed-HEADER_TYPE-3', 'HEADER_TYPE', 'CPVC', 3, true),
+  ('seed-PRESSURE_HEADER_TYPE-1', 'PRESSURE_HEADER_TYPE', 'MS', 1, true),
+  ('seed-PRESSURE_HEADER_TYPE-2', 'PRESSURE_HEADER_TYPE', 'SS 304', 2, true),
+  ('seed-PRESSURE_HEADER_TYPE-3', 'PRESSURE_HEADER_TYPE', 'CPVC', 3, true),
   ('seed-PRESSURE_CONTROL-1', 'PRESSURE_CONTROL', 'Pressure Switch', 1, true),
   ('seed-PRESSURE_CONTROL-2', 'PRESSURE_CONTROL', 'Pressure Transmitter', 2, true),
   ('seed-DRIVE_TYPE-1', 'DRIVE_TYPE', 'VFD', 1, true),
   ('seed-DRIVE_TYPE-2', 'DRIVE_TYPE', 'Fixed Speed', 2, true),
   ('seed-PUMP_CONFIG-1', 'PUMP_CONFIG', '1 Working + 1 Standby', 1, true),
-  ('seed-PUMP_CONFIG-2', 'PUMP_CONFIG', '2 Working + 1 Standby', 2, true)
+  ('seed-PUMP_CONFIG-2', 'PUMP_CONFIG', '2 Working + 1 Standby', 2, true),
+  ('seed-PLUMBING_MAKE-1', 'PLUMBING_MAKE', 'Supreme', 1, true),
+  ('seed-PLUMBING_MAKE-2', 'PLUMBING_MAKE', 'Prince', 2, true),
+  ('seed-PLUMBING_MAKE-3', 'PLUMBING_MAKE', 'Astral', 3, true),
+  ('seed-PLUMBING_MAKE-4', 'PLUMBING_MAKE', 'Jindal', 4, true),
+  ('seed-PLUMBING_MAKE-5', 'PLUMBING_MAKE', 'SAIL', 5, true)
 ON CONFLICT DO NOTHING;

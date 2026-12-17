@@ -1,5 +1,6 @@
 import type { PointRow } from "@/lib/quotation-points";
 import { isHeatingCoolingHeatPump, isPoolHeatPump } from "@/lib/product-spec";
+import type { QuotationSystemType } from "@/lib/selection-lists";
 
 /**
  * Line-item rows as the quotation form holds them (everything is text until it is sent to the server), and the
@@ -288,21 +289,47 @@ function sizeList(sizes: readonly number[]): string {
  * Cooling System)" when every machine heats and cools. Spare parts, swimming pool heat pumps and lines typed by hand are
  * left out. Null when no heat pump from the catalog is on the quotation: the title is then written by hand.
  */
-export function suggestQuotationTitle(rows: readonly QuoteRow[], products: readonly CatalogProduct[]): string | null {
+export function suggestQuotationTitle(
+  rows: readonly QuoteRow[],
+  products: readonly CatalogProduct[],
+  system?: QuotationSystemType,
+): string | null {
   const byId = new Map(products.map((p) => [p.id, p]));
   const machines: CatalogProduct[] = [];
+  const plainSizes: number[] = [];
   for (const row of rows) {
     const product = row.productId ? byId.get(row.productId) : undefined;
-    if (!product || product.isSparePart || isPoolHeatPump(product) || machineCapacity(product) === null) continue;
-    if (!machines.some((m) => m.id === product.id)) machines.push(product);
+    if (product) {
+      if (product.isSparePart || isPoolHeatPump(product) || machineCapacity(product) === null) continue;
+      if (!machines.some((m) => m.id === product.id)) machines.push(product);
+      continue;
+    }
+    if (/^Supply of (?:Hot Water )?Air source heat pump\b/i.test(row.description.trim())) {
+      const m = /Output:\s*(\d+(?:[.,]\d+)?)\s*kW\b/i.exec(row.description);
+      if (m) {
+        const kw = Number(m[1].replace(",", "."));
+        if (Number.isFinite(kw) && kw > 0 && !plainSizes.includes(kw)) plainSizes.push(kw);
+      }
+    }
   }
-  if (machines.length === 0) return null;
+  if (machines.length === 0 && plainSizes.length === 0) return null;
 
   // A machine is called by its size ("Commercial Heat Pump 23 kW"), even when its sheet says 23.3 kW.
-  const sizes = [...new Set(machines.map((m) => capacityInText(m.name) ?? (machineCapacity(m) as number)))];
-  const commercial = machines.every((m) => /\bcommercial\b/i.test(`${m.category ?? ""} ${m.name}`));
-  const cooling = machines.every((m) => isHeatingCoolingHeatPump(m));
-  return `${commercial ? "Commercial Offer" : "Offer"} – ${sizeList(sizes)} Heat Pump – (${cooling ? "Heating and Cooling System" : "Water Heating System"})`;
+  const sizes = [
+    ...new Set([
+      ...machines.map((m) => capacityInText(m.name) ?? (machineCapacity(m) as number)),
+      ...plainSizes,
+    ]),
+  ];
+  const commercial = machines.length > 0 && machines.every((m) => /\bcommercial\b/i.test(`${m.category ?? ""} ${m.name}`));
+  const cooling = system === "SPACE_HEATING" || (machines.length > 0 && machines.every((m) => isHeatingCoolingHeatPump(m)));
+  const systemLabel =
+    system === "SPACE_HEATING"
+      ? "Space Heating System"
+      : cooling
+        ? "Heating and Cooling System"
+        : "Water Heating System";
+  return `${commercial ? "Commercial Offer" : "Offer"} – ${sizeList(sizes)} Heat Pump – (${systemLabel})`;
 }
 
 /**
